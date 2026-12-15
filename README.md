@@ -14,7 +14,7 @@
 
 <p align="center">
   Free and open source · No ads · English and Korean<br>
-  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases">Download for Windows x64 →</a></strong><br>
+  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8">Download v1.4.8 for Windows x64 →</a></strong><br>
   Unsigned preview · Installer or portable ZIP
 </p>
 
@@ -22,7 +22,7 @@
 
 ## Get started
 
-On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
+On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
 Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
 
 ### Take a screenshot
