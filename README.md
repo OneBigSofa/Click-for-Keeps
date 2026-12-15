@@ -157,6 +157,13 @@ and runs the tests and packaging checks above. The run summary lists hashes
 for that run only. Rebuilding the same source can produce different hashes.
 Local builds need no signing keys.
 
+Normal runs discard the packages. To keep an unsigned build for review,
+manually dispatch the workflow on a matching version tag (for example,
+`gh workflow run windows.yml --ref vX.Y.Z -f keep_packages=true`, replacing
+`X.Y.Z` with the version). This opt-in artifact contains the installer and
+portable ZIP, **visible to signed-in GitHub users** for up to seven days.
+It does not create or update a release.
+
 </details>
 
 ## License
