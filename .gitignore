@@ -3,6 +3,11 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/docs/
+/docs/*
+!/docs/icon.png
+!/docs/home.png
+!/docs/editor.png
 !/LICENSE
 !/Cargo.lock
 !/Cargo.toml

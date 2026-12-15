@@ -1,11 +1,49 @@
-# Click for Keeps
+<p align="center">
+  <img src="docs/icon.png" width="76" height="76" alt="">
+</p>
+<h1 align="center">Click for Keeps</h1>
+<p align="center">
+  <em>Capture the smile. Record the laugh.</em>
+</p>
 
-Screen capture and recording for Windows x64, by Eun-gyeol · Team One Big Sofa.
+<p align="center">
+  Take a screenshot, draw an arrow, or record a walkthrough with your voice.<br>
+  Free and open source for Windows x64 · No ads · English and Korean
+</p>
 
-Press **Ctrl + Shift + C** to select a rectangle. The editor opens after capture.
-Press **Ctrl + Shift + R** to select a recording area. Once recording, press the
-same shortcut to stop and save. **F1** shows your current shortcuts, language,
-audio options and folders. [English quick start and Korean guide](Click%20for%20Keeps%20사용법.txt).
+<p align="center">
+  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.7">Download v1.4.7 for Windows →</a></strong><br>
+  Unsigned preview · Installer or portable ZIP
+</p>
+
+![Click for Keeps home screen with area, window and full-screen options for screenshots and recordings](docs/home.png)
+
+## Get started
+
+On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.7), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
+Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
+
+### Show someone where to click
+
+Press **Ctrl + Shift + C** and drag around the part of the screen you want to share.
+The editor opens with your capture. Press **A** and drag an arrow toward the spot.
+Use **Ctrl + C** to copy the annotated image or **Ctrl + S** to save it as a PNG.
+
+<p align="center">
+  <img src="docs/editor.png" width="680" alt="The screenshot editor with the arrow tool selected and a red arrow pointing to the sun in a sample landscape">
+</p>
+
+If the undo and redo icons appear as question marks, use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
+
+### Walk through the steps
+
+Press **Ctrl + Shift + R**, select an area, then click **Start recording**.
+Press **Ctrl + Shift + P** to pause or resume. Press **Ctrl + Shift + R** again to stop and save the MP4.
+For a narrated demo, turn on the microphone in **Video settings** before you start. You can record system audio, too.
+
+The shortcuts work while the app is minimized. Press **F1** in the app to change them, switch languages, or choose a save folder.
+
+[User guide (English and Korean)](Click%20for%20Keeps%20사용법.txt) · [Report a problem](https://github.com/OneBigSofa/Click-for-Keeps/issues)
 
 ## Where do my captures go?
 
@@ -15,12 +53,17 @@ to Videos → Click for Keeps. Review your selected folders and Windows clipboar
 sync settings if these should stay on one device. A folder may be redirected
 to a network or cloud location. The app has no built-in upload service.
 
+## For developers
+
+<details>
+<summary>Source guide, build instructions and packaging checks</summary>
+
 See [folder selection](src/folders.rs), [clipboard handling](src/native.rs),
 [recording output](src/recorder.rs) and [preferences](src/resident.rs).
 Settings live in local application data under Click for Keeps/keys-v2.txt.
 Windows startup is opt-in. Turn it off before moving a portable build.
 
-## Build from source
+### Build from source
 
 Use Windows x64, the Rust GNU toolchain, and the Windows .NET Framework
 resource converter (cvtres.exe) or windres. Use a short ASCII path, such as
@@ -53,7 +96,7 @@ root. Verification extracts both embedded MSIs without installing the app,
 checks the language and upgrade settings, and compares their payloads with
 the portable package. Build artifacts are not part of the source repository.
 
-## Try a change
+### Try a change
 
 Search for “Stop & save” in [the recording panel](src/record_panel.rs) and
 [the main window](src/studio.rs). Change a label, rebuild, and check both
@@ -62,11 +105,13 @@ recording and a full-screen recording. Stop the first with the button and the
 second with your shortcut. Play both files and check the destination, duration
 and visible area. Do not record private information for a bug report.
 
-## Code signing policy
+### Code signing policy
 
 This source build is unsigned. Building locally requires no signing keys.
 The packaging scripts are separate from the app build. Do not use an existing
 release package as evidence that a modified copy has been tested or signed.
+
+</details>
 
 ## License
 
@@ -80,3 +125,7 @@ each binary release.
 Third-party components retain their respective licenses. See
 [dependencies](src/THIRD-PARTY-NOTICES.txt) and
 [NanumGothic](src/fonts/OFL.txt).
+
+---
+
+<p align="center">Developed by <strong>Eun-gyeol</strong> · <a href="https://onebigsofa.org/">Team One Big Sofa</a></p>
