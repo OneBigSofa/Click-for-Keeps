@@ -15,7 +15,7 @@
 <p align="center">
   Free and open source · No ads · English and Korean<br>
   <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8">Download v1.4.8 for Windows x64 →</a></strong><br>
-  Unsigned preview · Installer or portable ZIP
+  Unsigned preview · Installer or portable ZIP · <a href="#code-signing-policy">Code signing policy</a>
 </p>
 
 ![Click for Keeps home screen with area, window and full-screen options for screenshots and recordings](docs/home.png)
@@ -57,13 +57,44 @@ The capture and recording shortcuts work while the app is minimized. To change a
 
 [User guide (English and Korean)](Click%20for%20Keeps%20사용법.txt) · [Report a problem](https://github.com/OneBigSofa/Click-for-Keeps/issues)
 
-## Where do my captures go?
+## Privacy policy
+
+Click for Keeps and its installer do not send screenshots, recordings, audio,
+settings or usage data to Team One Big Sofa or an analytics service. They do
+not transfer information to other systems unless you direct them to do so.
+
+### Where do my captures go?
 
 Screenshots are copied to the Windows clipboard by default. PNG auto-save is
 optional. Its default folder is Pictures → Click for Keeps. Recordings default
 to Videos → Click for Keeps. Review your selected folders and Windows clipboard
 sync settings if these should stay on one device. A folder may be redirected
 to a network or cloud location. The app has no built-in upload service.
+
+If you report a problem on GitHub, the issue is public. Remove private details
+from any images or logs before posting.
+
+## Code signing policy
+
+**The [v1.4.8 preview](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8)
+is unsigned.** Its files were built locally, before automated builds began.
+The SHA-256 checksums on the release page let you compare a download with the
+published file. They do not identify a verified publisher.
+
+- **Committers and reviewers:** Eun-gyeol develops Click for Keeps. Maintainers
+  with write access to [this repository](https://github.com/OneBigSofa/Click-for-Keeps)
+  review outside contributions before merging, including changes to dependencies,
+  build scripts and workflows.
+- **Release approval:** [OneBigSofa owners](https://github.com/orgs/OneBigSofa/people?query=role%3Aowner)
+  decide which builds to publish. No signing service is active. Before signing
+  starts, all project members must use multi-factor authentication on GitHub
+  and the signing service. Each signing request will require manual approval
+  by an owner after checking the source revision and build results.
+- **Build checks:** The [Windows workflow](https://github.com/OneBigSofa/Click-for-Keeps/actions/workflows/windows.yml)
+  tests the public source and compares both installer languages with the
+  portable app. It does not sign or publish downloads. Only files on our
+  [Releases page](https://github.com/OneBigSofa/Click-for-Keeps/releases)
+  are official builds. See our [privacy policy](#privacy-policy).
 
 ## For developers
 
@@ -117,11 +148,14 @@ recording and a full-screen recording. Stop the first with the button and the
 second with your shortcut. Play both files and check the destination, duration
 and visible area. Do not record private information for a bug report.
 
-### Code signing policy
+### Automated checks
 
-This source build is unsigned. Building locally requires no signing keys.
-The packaging scripts are separate from the app build. Do not use an existing
-release package as evidence that a modified copy has been tested or signed.
+[Windows build](.github/workflows/windows.yml) runs on a GitHub-hosted Windows
+x64 runner for pushes to `main`, version tags (`v*`), pull requests to `main`
+and manual runs. It pins the Rust GNU toolchain, uses the checked-in Cargo.lock
+and runs the tests and packaging checks above. The run summary lists hashes
+for that run only. Rebuilding the same source can produce different hashes.
+Local builds need no signing keys.
 
 </details>
 
