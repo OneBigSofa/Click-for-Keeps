@@ -3,14 +3,13 @@
 </p>
 <h1 align="center">Click for Keeps</h1>
 <p align="center">
-  <strong>Screen Recording &amp; Screenshots for Windows</strong><br>
+  <strong>Screenshots &amp; Screen Recording for Windows</strong><br>
   <em>Capture the smile. Record the laugh.</em>
 </p>
 
 <p align="center">
-  Record an area, a window, or your full screen as an <strong>MP4</strong>.<br>
-  Record system audio and your voice together, choose just one, or keep it silent.<br>
-  For a single frame, take a screenshot, add arrows, and save a <strong>PNG</strong>.
+  <strong>Take a screenshot.</strong> Add arrows or draw on it, then copy it or save it as a PNG.<br>
+  <strong>Record your screen.</strong> Save an MP4 with system audio, your voice, both, or no sound.
 </p>
 
 <p align="center">
@@ -26,16 +25,7 @@
 On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.7), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
 Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
 
-### Record your screen with sound
-
-1. Open **Video settings**. Turn on **PC audio** to capture sound from your computer, **Mic** to narrate, or both.
-2. Press **Ctrl + Shift + R** and drag to select an area. To record a window or all displays instead, choose **Record window** or **Record full screen** on the home screen.
-3. Click **Start recording**. Press **Ctrl + Shift + P** to pause or resume.
-4. Press **Ctrl + Shift + R** to stop and save your MP4. Choose **Recordings** on the home screen to open the folder.
-
-**Record window** captures a fixed area of the screen. Keep the window in place and avoid covering it with other apps.
-
-### Take a screenshot and show someone where to click
+### Take a screenshot
 
 Press **Ctrl + Shift + C** and drag around the part of the screen you want to share.
 The editor opens with your capture. Press **A** and drag an arrow toward the spot.
@@ -47,7 +37,16 @@ Use **Ctrl + C** to copy the annotated image or **Ctrl + S** to save it as a PNG
 
 If the undo and redo icons appear as question marks, use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
 
-The recording and capture shortcuts work while the app is minimized. Press **F1** in the app to change them, switch languages, or choose a save folder.
+### Record your screen
+
+1. For sound, open **Video settings**. Turn on **PC audio** to capture sound from your computer, **Mic** to narrate, or both.
+2. Press **Ctrl + Shift + R** and drag to select an area. To record a window or all displays instead, choose **Record window** or **Record full screen** on the home screen.
+3. Click **Start recording**. Press **Ctrl + Shift + P** to pause or resume.
+4. Press **Ctrl + Shift + R** to stop and save your MP4. Choose **Recordings** on the home screen to open the folder.
+
+**Record window** captures a fixed area of the screen. Keep the window in place and avoid covering it with other apps.
+
+The capture and recording shortcuts work while the app is minimized. Press **F1** in the app to change them, switch languages, or choose a save folder.
 
 [User guide (English and Korean)](Click%20for%20Keeps%20사용법.txt) · [Report a problem](https://github.com/OneBigSofa/Click-for-Keeps/issues)
 
