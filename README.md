@@ -76,25 +76,39 @@ from any images or logs before posting.
 
 ## Code signing policy
 
-**The [v1.4.8 preview](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8)
-is unsigned.** Its files were built locally, before automated builds began.
-The SHA-256 checksums on the release page let you compare a download with the
-published file. They do not identify a verified publisher.
+**The [v1.4.8 installer and portable app](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8) are unsigned.**
+We built this preview locally before automated builds began. The SHA-256
+checksums on the release page help you verify that your download matches
+the published file. They do not verify the publisher's identity.
 
-- **Committers and reviewers:** Eun-gyeol develops Click for Keeps. Maintainers
-  with write access to [this repository](https://github.com/OneBigSofa/Click-for-Keeps)
-  review outside contributions before merging, including changes to dependencies,
-  build scripts and workflows.
-- **Release approval:** [OneBigSofa owners](https://github.com/orgs/OneBigSofa/people?query=role%3Aowner)
-  decide which builds to publish. No signing service is active. Before signing
-  starts, all project members must use multi-factor authentication on GitHub
-  and the signing service. Each signing request will require manual approval
-  by an owner after checking the source revision and build results.
-- **Build checks:** The [Windows workflow](https://github.com/OneBigSofa/Click-for-Keeps/actions/workflows/windows.yml)
-  tests the public source and compares both installer languages with the
-  portable app. It does not sign or publish downloads. Only files on our
-  [Releases page](https://github.com/OneBigSofa/Click-for-Keeps/releases)
-  are official builds. See our [privacy policy](#privacy-policy).
+### Who is responsible
+
+- **Author and code reviewer:** Eun-gyeol develops Click for Keeps and reviews
+  changes proposed by contributors without commit access. This includes
+  changes to dependencies, the installer, build scripts and GitHub Actions workflows.
+- **Committer and maintainer:** [@butzzi-art](https://github.com/butzzi-art)
+  checks the review findings and test results before deciding whether to
+  merge each contribution.
+- **Signing and release approver:** [@butzzi-art](https://github.com/butzzi-art)
+  decides which builds to publish on [GitHub Releases](https://github.com/OneBigSofa/Click-for-Keeps/releases),
+  our only official download source. Every signing request will require
+  separate manual approval from this maintainer.
+
+### How signing would work
+
+Our [Windows workflow](https://github.com/OneBigSofa/Click-for-Keeps/actions/workflows/windows.yml)
+tests the app and compares both installer languages with the portable package.
+It does not sign or publish files. We plan to apply for free code signing
+through [SignPath.io](https://signpath.io/) with a certificate issued to the
+[SignPath Foundation](https://signpath.org/). No signing service is active.
+
+Before signing begins, all project members must use multi-factor authentication
+on both GitHub and SignPath. Only our own binaries built from a reviewed
+release tag on GitHub-hosted runners will be eligible. For each request, the
+approver must verify the source commit, confirm that tests and package checks
+passed, and match the product name and version to the intended release.
+
+See our [privacy policy](#privacy-policy) for how the app and installer handle your data.
 
 ## For developers
 
