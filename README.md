@@ -39,10 +39,17 @@ Use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
 
 ### Record your screen
 
-1. For sound, open **Video settings**. Turn on **PC audio** to capture sound from your computer, **Mic** to narrate, or both.
+Record in **MP4** at **15 or 30 fps**. Larger areas are scaled down to fit **1920 × 1080** in landscape or **1080 × 1920** in portrait.
+
+1. Choose a frame rate in **Video settings**. For sound, turn on **PC audio** to capture system audio, **Mic** to narrate, or both.
 2. Press **Ctrl + Shift + R** and drag to select an area. To record a window or all displays instead, choose **Record window** or **Record full screen** on the home screen.
-3. For an area or window, drag the size tag to move the frame or drag an edge or corner to resize it. Click **Start recording**. Press **Ctrl + Shift + P** to pause or resume.
-4. Press **Ctrl + Shift + R** to stop and save your MP4. Choose **Recordings** on the home screen to open the folder.
+3. If the setup window is in the way, click **Mini view**. For an area or window, drag the size tag (shown below as **1024 × 576**) to move the frame. Drag an edge or corner to resize it.
+4. Click **Start recording** (or **Record** in Mini view). Press **Ctrl + Shift + P** to pause or resume.
+5. Press **Ctrl + Shift + R** to stop and save. Click **Recordings** on the home screen to find your MP4.
+
+<p align="center">
+  <img src="docs/recording.png" width="620" alt="Mini view before recording: a 1024 × 576 frame around a moonlit lake, with a draggable size tag above it and PC audio enabled">
+</p>
 
 **Record window** captures a fixed area of the screen. Keep the window in place and avoid covering it with other apps.
 
