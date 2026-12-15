@@ -1,0 +1,56 @@
+[package]
+name = "hancut"
+version = "1.4.7"
+authors = ["Eun-gyeol"]
+license = "GPL-3.0-only"
+description = "Click for Keeps · Screen Capture & Recording for Windows"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "hancut-resident"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["glow", "x11", "wayland"] }
+raw-window-handle = "0.6"
+image = { version = "0.25", default-features = false, features = ["png"] }
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Media_MediaFoundation", "Win32_Media_Audio", "Win32_System_Com",
+    "Win32_UI_Shell", "Win32_Storage_FileSystem",
+] }
+# Avoid the newer raw-dylib imports on the GNU toolchain.
+webbrowser = "=1.0.3"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm",
+    "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Controls_Dialogs",
+    "Win32_System_LibraryLoader", "Win32_System_DataExchange",
+    "Win32_System_Memory", "Win32_System_SystemInformation",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = "0.30"
+
+# Use prebuilt Windows import libraries on GNU hosts without dlltool.
+[patch.crates-io]
+windows-link = { path = "gnu-link" }
+
+[profile.dev]
+debug = 0
+
+# Keep native-sized screenshots and previews responsive even in the preview build.
+[profile.dev.package.hancut]
+opt-level = 1
+
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.tiny-skia]
+opt-level = 2
+
+[profile.dev.package.miniz_oxide]
+opt-level = 2

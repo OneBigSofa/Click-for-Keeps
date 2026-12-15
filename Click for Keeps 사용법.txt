@@ -1,0 +1,141 @@
+Click for Keeps  |  Windows용 화면 캡처 및 녹화  ·  1.4.7  ·  2026-12-15
+Screen Capture & Recording
+Capture the smile. Record the laugh.
+Developed by Eun-gyeol
+Team One Big Sofa
+GNU GPL version 3 only (GPL-3.0-only) · No warranty. See LICENSE for terms.
+GNU GPL 버전 3으로 배포되며 보증이 없습니다. 자세한 조건은 LICENSE 파일을 참조하세요.
+
+English · Quick start
+  F1 → General (일반) → Language: Use system language (default), 한국어, or English.
+  System mode checks the Windows display language at launch: Korean for Korean, English otherwise.
+  Your saved language takes priority, including after an update.
+  F1 → Capture → After capture: Clipboard only (default), Copy + PNG, PNG only or Editor only.
+  For either PNG option, choose Browse… next to Auto-save folder. Default: Pictures / Click for Keeps.
+  Only new captures are auto-saved, before editing. Changing folders does not move existing files.
+  Choose the manual screenshot folder (Ctrl + S) under Capture and the video folder under Recording.
+  Capture → Default size applies only to Fixed size, not to saved image dimensions.
+  Ctrl + S or Save PNG saves a new image in your chosen folder. Without one, you choose a file each time.
+  Ctrl + Shift + C selects an area for capture. Press Esc to cancel.
+  Ctrl + Shift + R opens the recording area picker. For all displays, choose Record full screen instead.
+  Click Start recording to begin. During recording, press the displayed shortcut (default Ctrl + Shift + R)
+  or click Stop & save to save an MP4. The shortcut follows your settings under F1 → Shortcuts.
+  On the local monitor, full-screen recording has a pulsing red border. Pause turns it steady amber.
+  On a remote desktop, check the shortcuts before you start. The controls may disappear during
+  recording. Pause to bring them back; resume hides them from the video again.
+  The border and floating controls stay out of the MP4. Drag the text area to move the controls.
+  Ctrl + Shift + P pauses or resumes. MP4s go to the selected folder (default: Videos / Click for Keeps).
+  Audio, pointer and frame rate: F1 → Recording. Change key combinations under F1 → Shortcuts.
+  The close button hides the app by default. Choose F1 → Quit app to exit.
+  Minimize keeps shortcuts active in the tray. Every successful capture opens the new image in the editor.
+  F1 → General → Start with Windows (off by default) starts the app in the tray at sign-in.
+  If using a portable copy, turn this off before moving or deleting the app.
+
+Windows x64용입니다. 추가 글꼴 설치나 인터넷 연결 없이 사용할 수 있습니다.
+F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지를 읽을 수 있습니다.
+배포 폴더의 THIRD-PARTY-NOTICES.txt에도 동일한 고지가 들어 있습니다.
+
+시작하기
+  압축을 풀고 Click for Keeps.exe를 실행하세요. 별도 설치는 필요 없습니다.
+  기본 경로는 각 사용자의 Windows 사진 및 동영상 폴더를 따릅니다. 처음 저장하거나 폴더를 열 때 하위 폴더가 생깁니다.
+  최소화(—)하면 알림 영역에서 계속 실행됩니다. 다른 앱을 쓰면서도 단축키로 캡처할 수 있습니다.
+  F1 → 일반 → Windows 로그인 시 자동 시작(기본값: 끄기)을 켜면 다음 로그인부터 알림 영역에서 대기합니다.
+  무설치판은 실행 파일을 옮기거나 지우기 전에 자동 시작을 꺼 주세요.
+  ×는 기본적으로 알림 영역으로 숨깁니다. 시계 옆 민트색 C 모양 아이콘을 클릭하거나 Click for Keeps를 다시 열면 창이 나타납니다.
+  완전히 끄려면 알림 영역 아이콘을 오른쪽 클릭 → Click for Keeps 종료 또는 설정 → 앱 종료.
+  기존 캡처·녹화 설정과 단축키는 그대로 불러옵니다. 개발자와 버전은 설정 왼쪽 아래에서 확인하세요.
+
+설정 · F1
+  일반 → 표시 언어: 시스템 설정 따르기(기본값), 한국어, English 중 선택하세요.
+  시스템 설정 따르기는 실행할 때마다 Windows 표시 언어를 확인합니다. 한국어가 아니면 영어로 열립니다.
+  업데이트해도 기존에 저장한 언어를 우선합니다. 일반에서는 ×로 닫을 때의 동작도 지정합니다.
+  캡처: 캡처 직후 동작, 지연 시간, 크기 지정 기본값을 바꿉니다. 단축키 캡처에는 지연이 없습니다.
+    ‘크기 지정 기본값’은 ‘크기 지정’ 캡처에만 쓰는 선택 영역의 크기입니다. 저장할 때 사진 크기를 바꾸지 않습니다.
+  캡처 → 사진 자동 저장 폴더: 캡처 직후 원본 PNG를 저장할 위치입니다. 기본값은 사진 / Click for Keeps입니다.
+    폴더를 고르는 것만으로는 자동 저장이 켜지지 않습니다. ‘복사 + PNG’ 또는 ‘PNG만’을 선택하세요.
+  캡처 → 사진 저장 폴더 (Ctrl + S): 편집기에서 PNG 저장 또는 Ctrl + S를 누를 때 쓰는 폴더입니다.
+    지정 전이나 ‘기본값’을 누른 뒤에는 저장할 때마다 위치와 이름을 묻습니다.
+  화면 녹화: 범위·소리·포인터·프레임 속도·녹화 폴더 및 녹화 준비를 한곳에 모았습니다.
+  화면 녹화 → 동영상 저장 폴더: 다음 녹화부터 적용됩니다. 기본값은 동영상 / Click for Keeps입니다.
+    세 경로는 따로 기억합니다. 폴더 선택을 취소하면 변경되지 않습니다. 기존 파일은 옮기지 않습니다.
+  단축키: 바꿀 기능의 오른쪽 칸을 클릭하고 원하는 조합을 누르세요.
+  예: 녹화 시작을 바꾸려면 ‘영역 지정·시작·종료’ 오른쪽을 클릭하고 Ctrl + Shift + K를 누릅니다.
+  문자 A~Z와 숫자 0~9에는 Ctrl·Shift·Alt 중 두 개 이상을 함께 누르세요. F2~F11은 단독으로도 쓸 수 있습니다.
+  F1은 설정을 여는 키입니다. 조합에는 F1~F11도 쓸 수 있습니다. Alt + F4, Print Screen은 지정하지 않습니다.
+  입력 중 Esc는 취소, Delete 또는 Backspace는 해당 기능의 단축키 해제입니다. 바뀐 키는 즉시 저장됩니다.
+  중복된 키는 바꾸지 않습니다. 키를 바꾼 뒤 ‘기본값 복원’을 누르면 여덟 기능의 기본 단축키로 돌아옵니다.
+  다른 앱과 충돌하면 빨간색으로 표시된 칸을 클릭해 바꾸세요. 전역 키는 Click for Keeps가 실행되는 동안 다른 앱에서도 작동합니다.
+  아래 설명은 기본 단축키 기준입니다.
+
+화면 녹화 · MP4
+  1. 첫 화면의 ‘새 녹화’에서 영역 녹화·창 녹화·전체 화면 녹화 중 하나를 바로 누르세요.
+     다른 앱에서도 Ctrl + Shift + R을 누르면 설정창 없이 곧바로 녹화할 영역을 드래그할 수 있습니다.
+     설정창에서 고른 범위와 무관하게 첫 단축키는 영역 지정입니다. Esc로 선택을 취소할 수 있어요.
+  2. 소리·포인터·초당 15장 또는 30장을 바꾸려면 먼저 ‘녹화 설정’ 또는 F1 → 화면 녹화를 여세요.
+     ‘새 녹화’의 버튼과 단축키는 소리·포인터·프레임 설정을 그대로 사용합니다.
+     PC 소리와 마이크는 각각 마지막으로 설정한 상태를 기억합니다. 둘 다 켜면 한 트랙에 함께 녹음됩니다.
+     마이크 버튼을 누르면 녹음 없이 입력 장치를 먼저 확인합니다. 없거나 접근이 거부되면 꺼진 채로 이유가 표시됩니다.
+     입력 장치를 연결한 뒤 마이크를 다시 눌러 주세요. 실제 녹음은 ‘녹화 시작’ 이후에만 이뤄집니다.
+     캡처와 녹화 설정·단축키, 편집 도구·색상·선 굵기는 다음 실행에도 유지됩니다.
+     녹화 범위를 고를 때는 밝고 어두운 바탕에서 모두 보이는 십자선이 표시됩니다. 이 표시는 영상에 담기지 않습니다.
+  3. 영역은 마우스로 드래그합니다. 선택 후 본창에서 선택 크기와 녹화 준비 상태를 확인하세요.
+     본창이 영역을 가리면 ‘작게 보기’를 누르세요. 가운데 십자 손잡이로 이동하고 청록색 테두리나 여덟 점으로 크기를 바꿉니다.
+     작은 제어창은 글씨 쪽을 끌면 이동합니다. 작업 표시줄이나 시계 옆 Click for Keeps 아이콘으로 돌아올 수 있습니다.
+     창 녹화는 선택할 때의 화면 위치에 고정됩니다. 창을 옮기면 따라가지 않고 위에 겹친 창도 찍힙니다.
+     전체 화면은 모든 모니터를 한 영상에 담습니다. 큰 화면은 가로형 기준 최대 1920×1080에 맞춰 축소합니다.
+  4. 준비창에서 ‘녹화 시작’을 누르면 바로 녹화됩니다. 단축키를 따로 누를 필요가 없습니다.
+     전체 화면 준비창에서 종료·저장과 일시 정지·계속 녹화 단축키를 확인하세요.
+     직접 연결된 모니터에서는 녹화 중 빨간 테두리가 깜빡입니다. 일시 정지하면 노란 테두리로 바뀝니다.
+     원격 데스크톱에서는 녹화 중 테두리와 작은 제어창이 보이지 않을 수 있습니다.
+     일시 정지하면 제어창이 다시 보입니다. 재개할 때 표시를 영상에서 제외할 수 없으면 일시 정지를 유지합니다.
+     이때는 다시 시도하거나 ‘저장 종료’로 이미 녹화한 부분을 저장하세요.
+     작은 제어창 아래에 현재 종료·저장 단축키가 표시됩니다. 글씨를 끌어 제어창을 옮길 수 있습니다.
+     전체 화면 녹화의 테두리와 작은 제어창은 영상에 들어가지 않습니다. Windows에서 표시를 제외할 수 없으면
+     전체 화면 녹화를 시작하지 않고 알려 줍니다. 이때는 영역 녹화를 사용하세요.
+     일시 정지 / 계속 녹화의 기본 단축키는 Ctrl + Shift + P입니다. 정지한 시간은 영상에 들어가지 않습니다.
+  5. ‘저장 종료’ 또는 표시된 단축키(기본 Ctrl + Shift + R)를 누르면 녹화가 끝나고 지정한 폴더에 MP4로 저장됩니다.
+     F1 → 단축키에서 ‘영역 지정·시작·종료’를 바꾸면 안내도 바뀝니다. 단축키를 쓸 수 없을 때는 버튼을 이용하세요.
+     새 PNG와 MP4의 기본 파일 이름은 ClickForKeeps_로 시작합니다.
+     첫 화면의 ‘녹화 폴더’ 또는 화면 녹화 → 동영상 저장 폴더 옆 ‘열기’로 확인하세요. 저장이 끝난 뒤에 Click for Keeps를 종료하세요.
+  단축키를 쓰지 않아도 녹화 제어창의 버튼으로 조작할 수 있습니다.
+  녹화 중에는 아래의 사진 캡처 단축키도 쓸 수 있습니다. 촬영 범위에 있는 다른 앱과 알림에 주의하세요.
+
+사진 캡처 전역 단축키 · 기본값
+  Ctrl + Shift + C   직접 지정: 드래그해서 사각형 영역 선택
+  Ctrl + Shift + W   창 캡처: 창 위에 마우스를 올려 테두리를 확인하고 클릭
+  Ctrl + Shift + D   단위 영역: 창 안에서 원하는 요소를 클릭
+  Ctrl + Shift + A   전체 캡처: 모든 모니터를 한 장에 캡처
+  Ctrl + Shift + S   스크롤: 영역 선택 후 직접 스크롤하며 다음 장 추가
+  Ctrl + Shift + F   크기 지정: 가로·세로 입력 후 ‘위치 선택’
+  Esc 또는 오른쪽 클릭으로 선택 취소. 숫자 1, 2, 3만으로는 시작되지 않습니다.
+  Print Screen은 Click for Keeps가 사용하지 않습니다.
+  다른 프로그램의 동일한 조합보다 Click for Keeps 전역 키가 우선할 수 있습니다.
+
+캡처 직후 · F1 → 캡처
+  클립보드만 (기본): 파일을 만들지 않고 복사합니다. Ctrl + V로 붙여넣으세요.
+  복사 + PNG: 클립보드 복사와 원본 PNG 자동 저장을 둘 다 실행합니다.
+  PNG만: 클립보드를 바꾸지 않고 원본 PNG를 자동 저장합니다.
+  편집기만: 자동 복사와 자동 저장 없이 편집기를 엽니다.
+  자동 저장은 새로 찍은 사진에만 적용됩니다. 선택 취소, PNG 열기, 편집은 자동 저장하지 않습니다.
+  버튼과 단축키 모두 캡처하면 위에서 선택한 동작을 수행한 뒤 새 사진을 편집기에 표시합니다.
+  다른 앱에서 단축키로 캡처를 시작했다가 취소하면 편집기를 열지 않고 원래 앱으로 돌아갑니다.
+  전역 단축키는 지연 설정과 무관하게 즉시 시작합니다.
+
+추가 방식
+  자유형     왼쪽 버튼을 누른 채 테두리를 그립니다. 바깥쪽은 PNG 저장 시 투명, 클립보드에서는 흰색입니다.
+  단위 영역  Windows에서 구분할 수 있는 창 안의 작은 영역을 선택합니다. 앱에 따라 창 전체가 잡힐 수 있습니다.
+  크기 지정  가로와 세로를 픽셀 단위로 정하고 ‘위치 선택’을 누른 뒤 원하는 위치를 클릭합니다.
+  스크롤     고정된 제목·메뉴·스크롤바는 빼고 움직이는 부분만 네모로 정합니다.
+             마우스 휠로 반 화면씩 내려 ‘다음 장 추가’를 누르고 마지막에 ‘완료’를 누릅니다.
+             움직이는 광고·애니메이션·반복 무늬가 있거나 좌우 위치가 바뀌면 연결이 어려울 수 있습니다.
+             너무 많이 내렸을 때는 위로 조금 되돌려 다시 추가합니다. 자동으로 스크롤하지 않습니다.
+             완료 전 Esc는 취소입니다. 최대 6천만 화소까지 합칠 수 있습니다.
+
+편집 및 보관
+  P 펜, R 사각형, A 화살표, H 이동 / 마우스 휠 확대·축소 / Ctrl + Z 취소, Ctrl + Y 다시 실행
+  마우스를 캡처 위에 두고 휠을 위로 한 칸 돌리면 1.2배, 아래로 한 칸 돌리면 1.2로 나눕니다.
+  예: 100% → 120% → 100%. 배율 표시의 ‘맞춤’을 누르면 화면에 맞는 크기로 돌아갑니다.
+  Ctrl + O PNG 열기 / Ctrl + C 편집 결과 복사 / Ctrl + S PNG 저장
+  파일이 이미 있으면 덮어쓰지 않으므로 다른 이름을 지정하세요. Esc로 최근 캡처 목록으로 돌아갑니다.
+  최근 캡처는 실행 중 메모리에만 최대 10장까지 유지합니다. 큰 화면은 그보다 적게 남을 수 있습니다.
+  편집 결과는 Ctrl + S로 따로 저장하세요. 자동 저장한 원본은 바뀌지 않습니다.

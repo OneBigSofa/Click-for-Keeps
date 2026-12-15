@@ -1,0 +1,59 @@
+#Requires -Version 7.0
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+Push-Location $root
+try {
+    cargo +stable-x86_64-pc-windows-gnu build --release --locked -j 3
+    if($LASTEXITCODE){throw 'App build failed'}
+    $metadata=cargo +stable-x86_64-pc-windows-gnu metadata --format-version 1 --no-deps --locked
+    if($LASTEXITCODE){throw 'Cargo metadata failed'}
+    $target=($metadata | ConvertFrom-Json).target_directory
+} finally { Pop-Location }
+Push-Location $PSScriptRoot
+try {
+    $ver='1.4.7'
+    $zip="Click for Keeps $ver Windows x64.zip"
+    $toolsZip='.build/wix314-binaries.zip'
+    [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '.build'))
+    if(!(Test-Path $toolsZip)){
+        Invoke-WebRequest 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile $toolsZip
+    }
+    if((Get-FileHash $toolsZip).Hash -ne '6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31'){throw 'Unexpected WiX binaries'}
+    $stage=Join-Path $PSScriptRoot ('.build/run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    [void][IO.Directory]::CreateDirectory($stage)
+    Copy-Item -LiteralPath "$target/release/hancut-resident.exe" -Destination "$stage/Click for Keeps.exe"
+    Copy-Item -LiteralPath "$root/Click for Keeps 사용법.txt","$root/LICENSE","$root/src/THIRD-PARTY-NOTICES.txt" -Destination $stage
+    $files='Click for Keeps.exe','Click for Keeps 사용법.txt','LICENSE','THIRD-PARTY-NOTICES.txt'
+    Compress-Archive -LiteralPath ($files | ForEach-Object { Join-Path $stage $_ }) -DestinationPath "$stage/$zip"
+    $wix=Join-Path $stage 'wix'
+    Expand-Archive -LiteralPath $toolsZip -DestinationPath $wix
+    $exe=Get-Item "$stage/Click for Keeps.exe"
+    if($exe.VersionInfo.ProductVersion -ne $ver){throw 'Unexpected app version'}
+    $guide=Get-Content -LiteralPath "$stage/Click for Keeps 사용법.txt" -Raw -Encoding UTF8
+    $guide=$guide.Replace('압축을 풀고 Click for Keeps.exe를 실행하세요. 별도 설치는 필요 없습니다.','시작 메뉴에서 Click for Keeps를 실행하세요. 제거하려면 Windows 설정 → 앱 → 설치된 앱을 이용하세요.').Replace('배포 폴더의','설치 폴더의').Replace('English · Quick start',"English · Quick start`r`n  Open Click for Keeps from Start. To uninstall, use Windows Settings > Apps.")
+    if($guide.Contains('압축을 풀고')){throw 'Unexpected guide format'}
+    Set-Content -LiteralPath "$stage/Quick Start.txt" -Value $guide -Encoding utf8BOM -NoNewline
+    Add-Type -AssemblyName System.Drawing
+    $ico=[Drawing.Icon]::ExtractAssociatedIcon($exe.FullName)
+    $dest=[IO.File]::Create("$stage/Keeps.ico")
+    try {$ico.Save($dest)} finally {$dest.Dispose();$ico.Dispose()}
+    $targets=@(
+        @{Culture='ko-kr';Lang='1042';Id='B3584DD6-D12F-427F-B52F-FA4040FED7CE'},
+        @{Culture='en-us';Lang='1033';Id='18827B66-467A-41F4-8841-61F0A8ECD926'}
+    )
+    foreach($t in $targets){
+        $culture=$t.Culture
+        $msi="$culture.msi"
+        & "$wix/candle.exe" -nologo -arch x64 "-dVer=$ver" "-dStage=$stage" "-dLang=$($t.Lang)" "-dProductId=$($t.Id)" -out "$stage/$culture.wixobj" Product.wxs
+        if($LASTEXITCODE){throw 'Compiler failed'}
+        & "$wix/light.exe" -nologo -spdb -ext "$wix/WixUIExtension.dll" "-cultures:$culture" -out "$stage/$msi" "$stage/$culture.wixobj"
+        if($LASTEXITCODE){throw 'Linker failed'}
+    }
+    $setup="Click-for-Keeps-$ver-Windows-x64-Setup.exe"
+    $csc=Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$stage/Keeps.ico" "/resource:$stage/ko-kr.msi,ko-kr.msi" "/resource:$stage/en-us.msi,en-us.msi" "/out:$stage/$setup" Setup.cs
+    if($LASTEXITCODE -or (Get-Item "$stage/$setup").VersionInfo.ProductVersion -ne $ver){throw 'Setup compilation or version check failed'}
+    Copy-Item -LiteralPath "$stage/$setup" -Destination "../$setup"
+    Copy-Item -LiteralPath "$stage/$zip" -Destination "../$zip"
+    Get-FileHash -LiteralPath "../$setup","../$zip" | Format-List Hash,Path
+} finally { Pop-Location }

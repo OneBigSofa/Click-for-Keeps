@@ -1,0 +1,33 @@
+# Only source, instructions, and explicitly reviewed assets belong here.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/Cargo.lock
+!/Cargo.toml
+!/build.rs
+!/notices.mjs
+!/Click for Keeps 사용법.txt
+!/gnu-link/
+!/src/
+!/installer/
+/gnu-link/*
+!/gnu-link/Cargo.toml
+!/gnu-link/src/
+/gnu-link/src/*
+!/gnu-link/src/lib.rs
+/src/*
+!/src/*.rs
+!/src/THIRD-PARTY-NOTICES.txt
+!/src/fonts/
+/src/fonts/*
+!/src/fonts/OFL.txt
+!/src/fonts/NanumGothic-Regular.ttf
+!/src/fonts/NanumGothic-Bold.ttf
+/installer/*
+!/installer/Build.ps1
+!/installer/Verify.ps1
+!/installer/Product.wxs
+!/installer/Setup.cs
+!/installer/UI.wxi

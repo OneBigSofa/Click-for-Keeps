@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?if $(var.Lang) = 1042 ?>
+    <?define CP="949"?>
+    <?define Font="Malgun Gothic"?>
+    <?define DesktopLabel="바탕 화면에 바로가기 만들기"?>
+    <?define Newer="같거나 더 높은 버전이 이미 설치되어 있습니다."?>
+    <?define Install="설치"?>
+    <?define Cancel="취소"?>
+    <?define Lead="현재 Windows 사용자에게만 설치합니다."?>
+    <?define Body="시작 메뉴에서 Click for Keeps를 열어 주세요. 로그인 시 자동 시작은 설정(F1) > 일반에서 켤 수 있습니다."?>
+    <?define Info="사용 중인 Click for Keeps가 있다면 작업을 저장하고 알림 영역에서 앱을 종료해 주세요. 기존 설정과 사진, 동영상은 그대로 유지됩니다."?>
+  <?else?>
+    <?define CP="1252"?>
+    <?define Font="Segoe UI"?>
+    <?define DesktopLabel="Create a desktop shortcut"?>
+    <?define Newer="This version or a newer version is already installed."?>
+    <?define Install="Install"?>
+    <?define Cancel="Cancel"?>
+    <?define Lead="Install for your Windows account only."?>
+    <?define Body="Open Click for Keeps from the Start menu. To start at sign-in, go to Settings (F1) > General."?>
+    <?define Info="If you have Click for Keeps open, save your work and quit it from the notification area first. Your settings, pictures and videos stay in place."?>
+  <?endif?>
+  <Product Id="$(var.ProductId)" Name="Click for Keeps" Language="$(var.Lang)" Codepage="$(var.CP)"
+           Version="$(var.Ver)" Manufacturer="Team One Big Sofa" UpgradeCode="04B4176D-3E5C-489F-A0F9-A3853C41174F">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             Platform="x64" SummaryCodepage="$(var.CP)" Description="Click for Keeps - Windows x64" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="$(var.Newer)" />
+    <Condition Message="Windows x64 is required.">Installed OR (VersionNT64 AND NOT ALLUSERS)</Condition>
+    <Icon Id="Keeps.ico" SourceFile="$(var.Stage)\Keeps.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Keeps.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="ARPCOMMENTS" Value="Screen Capture &amp; Recording for Windows - Developed by Eun-gyeol" />
+    <!-- Leave the opt-in shortcut in place during a major upgrade. -->
+    <SetProperty Id="KeepsStartupDir" Value="[StartupFolder]" Before="RemoveFiles" Sequence="execute">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</SetProperty>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="StartupFolder" />
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="TeamRoot" Name="Team One Big Sofa">
+          <Directory Id="INSTALLFOLDER" Name="Click for Keeps">
+            <Component Id="App" Guid="6B27E2B6-3051-4DAA-8849-CE21EC8A959F" Win64="yes">
+              <File Id="KeepsExe" Source="$(var.Stage)\Click for Keeps.exe" />
+              <Shortcut Id="StartApp" Name="Click for Keeps" Directory="ProgramMenuFolder" Target="[#KeepsExe]" WorkingDirectory="INSTALLFOLDER" Description="Screen Capture &amp; Recording" />
+              <RegistryValue Root="HKCU" Key="Software\Team One Big Sofa\Click for Keeps\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+              <RemoveFile Id="AutoStartLink" Name="Click for Keeps (Auto Start).lnk" Property="KeepsStartupDir" On="uninstall" />
+              <RemoveFolder Id="RemoveAppDir" On="uninstall" />
+              <RemoveFolder Id="RemoveEmptyTeamDir" Directory="TeamRoot" On="uninstall" />
+            </Component>
+            <Component Id="Docs" Guid="3385373B-F2D3-42CF-BA69-FF65C86B18FD" Win64="yes">
+              <File Id="Guide" Source="$(var.Stage)\Quick Start.txt" />
+              <File Id="AppLicense" Source="$(var.Stage)\LICENSE" />
+              <File Id="Notices" Source="$(var.Stage)\THIRD-PARTY-NOTICES.txt" />
+              <RegistryValue Root="HKCU" Key="Software\Team One Big Sofa\Click for Keeps\Installer" Name="Guide" Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopLink" Guid="82C437AE-1A10-4264-B32F-9EC5ED97521D" Win64="yes">
+          <Condition>DESKTOPSHORTCUT = "1"</Condition>
+          <Shortcut Id="DesktopApp" Name="Click for Keeps" Target="[INSTALLFOLDER]Click for Keeps.exe" WorkingDirectory="INSTALLFOLDER" Description="Screen Capture &amp; Recording" />
+          <RegistryValue Root="HKCU" Key="Software\Team One Big Sofa\Click for Keeps\Installer" Name="DesktopLink" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Complete" Title="Click for Keeps" Level="1">
+      <ComponentRef Id="App" />
+      <ComponentRef Id="Docs" />
+      <ComponentRef Id="DesktopLink" />
+    </Feature>
+    <UIRef Id="KeepsUI" />
+  </Product>
+  <?include UI.wxi?>
+</Wix>
