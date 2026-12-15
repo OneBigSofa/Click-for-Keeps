@@ -27,7 +27,7 @@ foreach ($lang in 'ko-kr','en-us') {
     while($row=$view.Fetch()){$props[$row.StringData(1)]=$row.StringData(2)}
     $view.Close()
     $expected=if($lang -eq 'ko-kr'){'1042'}else{'1033'}
-    if($props.ProductLanguage -ne $expected -or $props.ProductVersion -ne $ver){throw 'MSI language or version mismatch'}
+    if($props.ProductLanguage -ne $expected -or $props.ProductVersion -ne $ver -or $props.ProductName -cne 'Click for Keeps'){throw 'MSI language, version or product name mismatch'}
     $view=$db.OpenView('SELECT `UpgradeCode`,`VersionMax`,`Language` FROM `Upgrade` WHERE `ActionProperty` = ''WIX_UPGRADE_DETECTED''')
     $view.Execute()
     $row=$view.Fetch()

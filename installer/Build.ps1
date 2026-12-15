@@ -1,11 +1,13 @@
 #Requires -Version 7.0
+param([string]$Toolchain = 'stable-x86_64-pc-windows-gnu')
+
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    cargo +stable-x86_64-pc-windows-gnu build --release --locked -j 3
+    cargo "+$Toolchain" build --release --locked -j 3
     if($LASTEXITCODE){throw 'App build failed'}
-    $metadata=cargo +stable-x86_64-pc-windows-gnu metadata --format-version 1 --no-deps --locked
+    $metadata=cargo "+$Toolchain" metadata --format-version 1 --no-deps --locked
     if($LASTEXITCODE){throw 'Cargo metadata failed'}
     $target=($metadata | ConvertFrom-Json).target_directory
 } finally { Pop-Location }
@@ -28,7 +30,7 @@ try {
     $wix=Join-Path $stage 'wix'
     Expand-Archive -LiteralPath $toolsZip -DestinationPath $wix
     $exe=Get-Item "$stage/Click for Keeps.exe"
-    if($exe.VersionInfo.ProductVersion -ne $ver){throw 'Unexpected app version'}
+    if($exe.VersionInfo.ProductVersion -ne $ver -or $exe.VersionInfo.ProductName -cne 'Click for Keeps'){throw 'Unexpected app version or product name'}
     $guide=Get-Content -LiteralPath "$stage/Click for Keeps 사용법.txt" -Raw -Encoding UTF8
     $guide=$guide.Replace('압축을 풀고 Click for Keeps.exe를 실행하세요. 별도 설치는 필요 없습니다.','시작 메뉴에서 Click for Keeps를 실행하세요. 제거하려면 Windows 설정 → 앱 → 설치된 앱을 이용하세요.').Replace('배포 폴더의','설치 폴더의').Replace('English · Quick start',"English · Quick start`r`n  Open Click for Keeps from Start. To uninstall, use Windows Settings > Apps.")
     if($guide.Contains('압축을 풀고')){throw 'Unexpected guide format'}
@@ -52,7 +54,9 @@ try {
     $setup="Click-for-Keeps-$ver-Windows-x64-Setup.exe"
     $csc=Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$stage/Keeps.ico" "/resource:$stage/ko-kr.msi,ko-kr.msi" "/resource:$stage/en-us.msi,en-us.msi" "/out:$stage/$setup" Setup.cs
-    if($LASTEXITCODE -or (Get-Item "$stage/$setup").VersionInfo.ProductVersion -ne $ver){throw 'Setup compilation or version check failed'}
+    if($LASTEXITCODE){throw 'Setup compilation failed'}
+    $info=(Get-Item "$stage/$setup").VersionInfo
+    if($info.ProductVersion -ne $ver -or $info.ProductName -cne 'Click for Keeps'){throw 'Unexpected setup version or product name'}
     Copy-Item -LiteralPath "$stage/$setup" -Destination "../$setup"
     Copy-Item -LiteralPath "$stage/$zip" -Destination "../$zip"
     Get-FileHash -LiteralPath "../$setup","../$zip" | Format-List Hash,Path

@@ -2,6 +2,11 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/windows.yml
 !/README.md
 !/docs/
 /docs/*

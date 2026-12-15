@@ -1,0 +1,55 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Test and verify unsigned Windows x64 packages
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      CFK_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust for Windows GNU
+        run: rustup toolchain install $env:CFK_TOOLCHAIN --profile minimal --no-self-update
+
+      - name: Test with locked dependencies
+        run: cargo "+$env:CFK_TOOLCHAIN" test --locked --release -j 3
+
+      - name: Build the portable ZIP and bilingual installer
+        run: ./installer/Build.ps1 -Toolchain $env:CFK_TOOLCHAIN
+
+      - name: Verify both installer languages against the portable app
+        run: ./installer/Verify.ps1
+
+      # No release uploads or signing credentials in this verification job.
+      - name: Record checksums for this run only
+        run: |
+          $packages = @(
+            Get-Item -Path 'Click-for-Keeps-*-Windows-x64-Setup.exe' -ErrorAction Stop
+            Get-Item -Path 'Click for Keeps * Windows x64.zip' -ErrorAction Stop
+          )
+          if ($packages.Count -ne 2) { throw 'Expected exactly one installer and one ZIP' }
+          "### Unsigned test build: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "These SHA-256 hashes identify this run, not a published release." >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $packages) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            "- $($file.Name): $hash" >> $env:GITHUB_STEP_SUMMARY
+          }
