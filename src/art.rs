@@ -242,7 +242,7 @@ pub fn keepsakes(p:&Painter,r:Rect){
 }
 
 #[derive(Clone,Copy)]
-pub enum Icon{Area,Window,Full,Pen,Square,Arrow,Hand}
+pub enum Icon{Area,Window,Full,Element,Fixed,Scroll,Pen,Square,Arrow,Hand,Undo,Redo}
 pub fn symbol(p:&Painter,c:Pos2,size:f32,ico:Icon,col:Color32){
     let sc=size/24.;
     let pt=|x:f32,y:f32|c+vec2(x,y)*sc;
@@ -258,6 +258,30 @@ pub fn symbol(p:&Painter,c:Pos2,size:f32,ico:Icon,col:Color32){
             else{p.add(Shape::convex_polygon(vec![pt(-3.,-2.),pt(9.,2.),pt(4.,4.),pt(2.,10.)],col,Stroke::NONE));}
         }
         Icon::Window=>{frame(22.,18.);line(-11.,-3.,11.,-3.);for x in [-7.,-4.]{p.circle_filled(pt(x,-6.),sc,col);}}
+        Icon::Element=>{
+            frame(22.,18.);line(-4.,-9.,-4.,9.);
+            p.rect_filled(center(pt(3.5,0.),8.*sc,10.*sc),1,col);
+        }
+        Icon::Fixed=>{
+            frame(22.,14.);
+            for x in [-6.,0.,6.]{line(x,-7.,x,if x==0.{0.}else{-3.});}
+        }
+        Icon::Scroll=>{
+            line(-9.,-9.,-9.,9.);line(9.,-9.,9.,9.);line(0.,-9.,0.,9.);
+            for y in [-1.,1.]{line(-4.,5.*y,0.,9.*y);line(0.,9.*y,4.,5.*y);}
+        }
+        // Draw the history controls even on systems without arrow glyphs.
+        Icon::Undo|Icon::Redo=>{
+            let d=if matches!(ico,Icon::Undo){1.}else{-1.};
+            line(-9.*d,-4.,-4.*d,-9.);line(-9.*d,-4.,-4.*d,1.);
+            line(-9.*d,-4.,3.*d,-4.);
+            let arc=(0..=16).map(|i|{
+                let a=std::f32::consts::PI*(i as f32/16.-0.5);
+                pt((3.+6.*a.cos())*d,2.+6.*a.sin())
+            }).collect();
+            p.add(Shape::line(arc,stroke));
+            line(3.*d,8.,-4.*d,8.);
+        }
         Icon::Square=>frame(18.,15.),
         Icon::Pen=>{
             p.add(Shape::closed_line(vec![pt(-9.,9.),pt(-8.,4.),pt(5.,-9.),pt(9.,-5.),pt(-4.,8.)],stroke));

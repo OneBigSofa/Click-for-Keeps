@@ -14,7 +14,7 @@
 
 <p align="center">
   Free and open source · No ads · English and Korean<br>
-  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.7">Download v1.4.7 for Windows x64 →</a></strong><br>
+  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases">Download for Windows x64 →</a></strong><br>
   Unsigned preview · Installer or portable ZIP
 </p>
 
@@ -22,7 +22,7 @@
 
 ## Get started
 
-On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.7), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
+On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
 Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
 
 ### Take a screenshot
@@ -35,18 +35,18 @@ Use **Ctrl + C** to copy the annotated image or **Ctrl + S** to save it as a PNG
   <img src="docs/editor.png" width="680" alt="The screenshot editor with the arrow tool selected and a red arrow pointing to the sun in a sample landscape">
 </p>
 
-If the undo and redo icons appear as question marks, use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
+Use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
 
 ### Record your screen
 
 1. For sound, open **Video settings**. Turn on **PC audio** to capture sound from your computer, **Mic** to narrate, or both.
 2. Press **Ctrl + Shift + R** and drag to select an area. To record a window or all displays instead, choose **Record window** or **Record full screen** on the home screen.
-3. Click **Start recording**. Press **Ctrl + Shift + P** to pause or resume.
+3. For an area or window, drag the size tag to move the frame or drag an edge or corner to resize it. Click **Start recording**. Press **Ctrl + Shift + P** to pause or resume.
 4. Press **Ctrl + Shift + R** to stop and save your MP4. Choose **Recordings** on the home screen to open the folder.
 
 **Record window** captures a fixed area of the screen. Keep the window in place and avoid covering it with other apps.
 
-The capture and recording shortcuts work while the app is minimized. Press **F1** in the app to change them, switch languages, or choose a save folder.
+The capture and recording shortcuts work while the app is minimized. To change a shortcut, open **F1 → Shortcuts**, click its card and press the new keys. You can also switch languages or choose a save folder in Settings.
 
 [User guide (English and Korean)](Click%20for%20Keeps%20사용법.txt) · [Report a problem](https://github.com/OneBigSofa/Click-for-Keeps/issues)
 

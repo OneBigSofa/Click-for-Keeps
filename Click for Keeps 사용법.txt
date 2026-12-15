@@ -1,4 +1,4 @@
-Click for Keeps  |  Windows용 화면 캡처 및 녹화  ·  1.4.7  ·  2026-12-15
+Click for Keeps  |  Windows용 화면 캡처 및 녹화  ·  1.4.8  ·  2026-12-15
 Screen Capture & Recording
 Capture the smile. Record the laugh.
 Developed by Eun-gyeol
@@ -18,6 +18,8 @@ English · Quick start
   Ctrl + S or Save PNG saves a new image in your chosen folder. Without one, you choose a file each time.
   Ctrl + Shift + C selects an area for capture. Press Esc to cancel.
   Ctrl + Shift + R opens the recording area picker. For all displays, choose Record full screen instead.
+  Before recording an area or window, drag the size tag (e.g. 800 × 600) to move the frame.
+  Drag a corner or edge to resize. If there is no room above, look below or inside the frame.
   Click Start recording to begin. During recording, press the displayed shortcut (default Ctrl + Shift + R)
   or click Stop & save to save an MP4. The shortcut follows your settings under F1 → Shortcuts.
   On the local monitor, full-screen recording has a pulsing red border. Pause turns it steady amber.
@@ -25,7 +27,7 @@ English · Quick start
   recording. Pause to bring them back; resume hides them from the video again.
   The border and floating controls stay out of the MP4. Drag the text area to move the controls.
   Ctrl + Shift + P pauses or resumes. MP4s go to the selected folder (default: Videos / Click for Keeps).
-  Audio, pointer and frame rate: F1 → Recording. Change key combinations under F1 → Shortcuts.
+  Audio, pointer and frame rate: F1 → Recording. Under F1 → Shortcuts, click an action and press new keys.
   The close button hides the app by default. Choose F1 → Quit app to exit.
   Minimize keeps shortcuts active in the tray. Every successful capture opens the new image in the editor.
   F1 → General → Start with Windows (off by default) starts the app in the tray at sign-in.
@@ -58,8 +60,8 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
   화면 녹화: 범위·소리·포인터·프레임 속도·녹화 폴더 및 녹화 준비를 한곳에 모았습니다.
   화면 녹화 → 동영상 저장 폴더: 다음 녹화부터 적용됩니다. 기본값은 동영상 / Click for Keeps입니다.
     세 경로는 따로 기억합니다. 폴더 선택을 취소하면 변경되지 않습니다. 기존 파일은 옮기지 않습니다.
-  단축키: 바꿀 기능의 오른쪽 칸을 클릭하고 원하는 조합을 누르세요.
-  예: 녹화 시작을 바꾸려면 ‘영역 지정·시작·종료’ 오른쪽을 클릭하고 Ctrl + Shift + K를 누릅니다.
+  단축키: 바꿀 기능의 카드를 클릭하고 원하는 키 조합을 누르세요.
+  예: 녹화 시작을 바꾸려면 ‘영역 지정·시작·종료’ 카드를 클릭하고 Ctrl + Shift + K를 누릅니다.
   문자 A~Z와 숫자 0~9에는 Ctrl·Shift·Alt 중 두 개 이상을 함께 누르세요. F2~F11은 단독으로도 쓸 수 있습니다.
   F1은 설정을 여는 키입니다. 조합에는 F1~F11도 쓸 수 있습니다. Alt + F4, Print Screen은 지정하지 않습니다.
   입력 중 Esc는 취소, Delete 또는 Backspace는 해당 기능의 단축키 해제입니다. 바뀐 키는 즉시 저장됩니다.
@@ -79,7 +81,8 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
      캡처와 녹화 설정·단축키, 편집 도구·색상·선 굵기는 다음 실행에도 유지됩니다.
      녹화 범위를 고를 때는 밝고 어두운 바탕에서 모두 보이는 십자선이 표시됩니다. 이 표시는 영상에 담기지 않습니다.
   3. 영역은 마우스로 드래그합니다. 선택 후 본창에서 선택 크기와 녹화 준비 상태를 확인하세요.
-     본창이 영역을 가리면 ‘작게 보기’를 누르세요. 가운데 십자 손잡이로 이동하고 청록색 테두리나 여덟 점으로 크기를 바꿉니다.
+     본창이 영역을 가리면 ‘작게 보기’를 누르세요. 테두리 위의 크기 표시(예: 800 × 600)를 끌면 범위가 이동합니다.
+     위에 공간이 부족하면 크기 표시가 아래쪽이나 테두리 안쪽에 나타납니다. 모서리나 테두리를 끌면 크기가 바뀝니다.
      작은 제어창은 글씨 쪽을 끌면 이동합니다. 작업 표시줄이나 시계 옆 Click for Keeps 아이콘으로 돌아올 수 있습니다.
      창 녹화는 선택할 때의 화면 위치에 고정됩니다. 창을 옮기면 따라가지 않고 위에 겹친 창도 찍힙니다.
      전체 화면은 모든 모니터를 한 영상에 담습니다. 큰 화면은 가로형 기준 최대 1920×1080에 맞춰 축소합니다.
@@ -101,12 +104,12 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
   녹화 중에는 아래의 사진 캡처 단축키도 쓸 수 있습니다. 촬영 범위에 있는 다른 앱과 알림에 주의하세요.
 
 사진 캡처 전역 단축키 · 기본값
-  Ctrl + Shift + C   직접 지정: 드래그해서 사각형 영역 선택
-  Ctrl + Shift + W   창 캡처: 창 위에 마우스를 올려 테두리를 확인하고 클릭
+  Ctrl + Shift + C   영역 지정: 드래그해서 사각형 영역 선택
+  Ctrl + Shift + W   창 선택: 창 위에 마우스를 올려 테두리를 확인하고 클릭
+  Ctrl + Shift + A   전체 화면: 모든 모니터를 한 장에 캡처
   Ctrl + Shift + D   단위 영역: 창 안에서 원하는 요소를 클릭
-  Ctrl + Shift + A   전체 캡처: 모든 모니터를 한 장에 캡처
-  Ctrl + Shift + S   스크롤: 영역 선택 후 직접 스크롤하며 다음 장 추가
   Ctrl + Shift + F   크기 지정: 가로·세로 입력 후 ‘위치 선택’
+  Ctrl + Shift + S   스크롤: 영역 선택 후 직접 스크롤하며 다음 장 추가
   Esc 또는 오른쪽 클릭으로 선택 취소. 숫자 1, 2, 3만으로는 시작되지 않습니다.
   Print Screen은 Click for Keeps가 사용하지 않습니다.
   다른 프로그램의 동일한 조합보다 Click for Keeps 전역 키가 우선할 수 있습니다.

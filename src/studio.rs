@@ -100,6 +100,17 @@ fn btn(ui:&mut Ui,r:Rect,msg:&str,on:bool)->bool{
     mid(ui.painter(),r.center(),msg,13.5,true,fg);
     h.clicked()
 }
+fn zoom_btn(ui:&mut Ui,r:Rect,plus:bool)->bool{
+    let hint=if plus{tr("확대","Zoom in")}else{tr("축소","Zoom out")};
+    let h=hit(ui,r).on_hover_text(hint);
+    let (bg,fg,border)=if h.hovered(){(PALE,BRAND,BRAND)}else{(RAISED,TEXT,EDGE)};
+    let p=ui.painter();
+    panel(p,r,7,bg,border);
+    let c=r.center();
+    p.hline(c.x-5. ..=c.x+5.,c.y,(1.8,fg));
+    if plus{p.vline(c.x,c.y-5. ..=c.y+5.,(1.8,fg));}
+    h.clicked()
+}
 fn capture_output(copy:bool,save:bool)->(&'static str,&'static str){
     match (copy,save){
         (true,false)=>(tr("클립보드만","Clipboard only"),tr("클립보드에만 복사해요. 사진 파일은 직접 저장할 때만 만들어요.","Copy to the clipboard. No file is saved unless you save it yourself.")),
@@ -579,11 +590,11 @@ impl Studio{
             if self.color==ix{p.circle_stroke(c,12.,(1.5,INK));}
         }
         if btn(ui,box_at(l+383.,131.,74.,34.),&format!("{} px",self.width),false){self.width=match self.width as u32{2=>4.,4=>8.,8=>14.,_=>2.};}
-        for (idx,(name,on)) in [("↶",!doc.marks.is_empty()),("↷",!doc.redo.is_empty())].into_iter().enumerate(){
+        for (idx,(icon,on)) in [(Icon::Undo,!doc.marks.is_empty()),(Icon::Redo,!doc.redo.is_empty())].into_iter().enumerate(){
             let c=pos2(l+549.+42.*idx as f32,148.);
             let a=hit(ui,center(c,36.,36.)).on_hover_text(if idx==0{tr("실행 취소", "Undo")}else{tr("다시 실행", "Redo")});
             if a.hovered()&&on{p.rect_filled(a.rect,7,PALE);}
-            mid(&p,c,name,22.,false,if on{INK}else{EDGE});
+            symbol(&p,c,21.,icon,if on{INK}else{EDGE});
             if a.clicked()&&on{self.action=Action::Undo(idx==1);}
         }
         let r=box_at(20.,191.,w-40.,h-253.);
@@ -635,9 +646,9 @@ impl Studio{
         self.pan=self.pan.clamp(-maxpan,maxpan);
         label(&p,pos2(26.,h-32.),tr("휠로 확대 · 축소    /    H로 화면 이동    /    Esc로 목록", "Scroll to zoom    /    H to pan    /    Esc to go back"),13.,false,SUB);
         let fit_label=tr_format!("{:.0}%   맞춤", "{:.0}%   Fit",scale*100.);
-        if btn(ui,box_at(w-256.,h-48.,40.,32.),"−",false){self.zoom=Some((scale/1.25).max(fit.min(0.1)));}
+        if zoom_btn(ui,box_at(w-256.,h-48.,40.,32.),false){self.zoom=Some((scale/1.25).max(fit.min(0.1)));}
         if btn(ui,box_at(w-210.,h-48.,140.,32.),&fit_label,false){self.zoom=None;self.pan=Vec2::ZERO;}
-        if btn(ui,box_at(w-64.,h-48.,40.,32.),"+",false){self.zoom=Some((scale*1.25).min(8.));}
+        if zoom_btn(ui,box_at(w-64.,h-48.,40.,32.),true){self.zoom=Some((scale*1.25).min(8.));}
     }
     fn check_microphone(&mut self,ctx:&Context){
         if self.mic_check.is_some(){return;}
@@ -782,7 +793,7 @@ impl Studio{
         label(p,pos2(x,y+93.),hint,15.,true,TEXT);
         label(p,pos2(x,y+124.),tr_format!("{sound}    ·    초당 {}장    ·    포인터 {}", "{sound}    ·    {} fps    ·    Pointer {}",self.options.fps,if self.options.cursor{tr("포함", "on")}else{tr("제외", "off")}),14.,false,SUB);
         if ready && !full{
-            label(p,pos2(x,y+157.),tr("범위가 가려지면 ‘작게 보기’로 바꾼 다음 청록색 테두리를 조절하세요.", "If the area is covered, switch to Mini view and adjust the teal frame."),13.,false,SUB);
+            label(p,pos2(x,y+157.),tr("‘작게 보기’에서 크기 표시를 끌면 이동하고, 테두리를 끌면 크기가 바뀌어요.", "In Mini view, drag the size tag to move or the edges to resize."),13.,false,SUB);
         }
         r
     }
@@ -824,7 +835,7 @@ impl Studio{
         let hint=match self.options.mode{
             Mode::Full=>tr("모든 모니터를 한꺼번에 녹화합니다. 범위 확인 후 시작하세요.", "Record all displays together. Check the area before you start."),
             Mode::Window=>tr("선택한 창의 위치를 고정해요. 앞에 겹치는 다른 창도 찍혀요.", "The area stays fixed. Anything covering the window is recorded too."),
-            _=>tr("드래그로 영역을 선택한 뒤, 청록색 테두리를 조절하고 시작하세요.", "Drag to select an area, then adjust the teal frame before starting."),
+            _=>tr("영역 선택 후 크기 표시를 끌어 옮기거나 테두리로 크기를 조절하세요.", "Select an area. Drag its size tag to move or the edges to resize."),
         };
         label(&p,pos2(x,y+132.),hint,13.,false,SUB);
         label(&p,pos2(x,y+179.),tr("녹화 대상", "Include"),14.,true,TEXT);
@@ -980,7 +991,7 @@ impl Studio{
             let (hint,color)=if let Some(err)=self.key_error.as_deref(){(err,RED)}
                 else if self.key_slot.is_some(){(tr("새 키를 누르세요.     Esc  취소      Delete  단축키 해제", "Press a new key combination.    Esc  Cancel     Delete  Clear"),BRAND)}
                 else if conflict{(tr("빨간 키는 등록되지 않았어요. 클릭해 다른 키를 지정하세요.", "Red shortcuts are unavailable. Click one to assign a different key."),RED)}
-                else{(tr("바꿀 단축키를 클릭하고 원하는 키 조합을 누르세요.", "Click a shortcut, then press the keys you want to use."),SUB)};
+                else{(tr("기능을 클릭하고 원하는 키 조합을 누르세요.", "Click an action, then press the keys you want to use."),SUB)};
             label(&p,pos2(x,y+67.),hint,13.5,false,color);
             let changed=prefs.keys!=Prefs::default().keys;
             if changed||conflict{
@@ -992,35 +1003,7 @@ impl Studio{
                     }
                 }
             }
-            p.hline(r.x_range().shrink(26.),y+88.,(1.,EDGE));
-            for i in 0..resident::COUNT{
-                let movie=i>=resident::SHORTCUTS.len();
-                let cy=y+111.+38.*i as f32+if movie{15.}else{0.};
-                if i==0||i==resident::SHORTCUTS.len(){
-                    if movie{p.hline(r.x_range().shrink(26.),cy-27.,(1.,EDGE));}
-                    let color=if movie{RED}else{BRAND};
-                    let badge=box_at(x,cy-13.,62.,26.);
-                    p.rect_filled(badge,7,alpha(color,20));
-                    mid(&p,badge.center(),if movie{tr("녹화", "Record")}else{tr("캡처", "Capture")},13.,true,color);
-                }
-                let active=self.key_slot==Some(i);
-                let failed=prefs.keys[i].is_some()&&!status[i];
-                label(&p,pos2(x+84.,cy),resident::action_name(i),14.,true,if active{BRAND}else{TEXT});
-                let key_rect=box_at(x+259.,cy-15.5,227.,31.);
-                let h=hit(ui,key_rect);
-                let (fill,border,ink)=if active{(BRAND,BRAND,TINT)}
-                    else if failed{(DANGER,alpha(RED,140),RED)}
-                    else if h.hovered(){(PALE,BRAND,BRAND)}
-                    else{(BG,EDGE,if prefs.keys[i].is_some(){INK}else{SUB})};
-                panel(&p,key_rect,7,fill,border);
-                let text=if active{tr("키 입력 대기 중…", "Press keys…").into()}else{prefs.label(i).unwrap_or_else(||tr("지정 안 함", "Not set").into())};
-                mid(&p,key_rect.center(),text,13.5,true,ink);
-                if h.clicked(){
-                    self.key_slot=if active{None}else{Some(i)};
-                    self.key_error=None;
-                    ui.ctx().request_repaint();
-                }
-            }
+            self.shortcut_cards(ui, pos2(x,y), prefs, status);
             }
             _=>unreachable!(),
         }
@@ -1031,6 +1014,57 @@ impl Studio{
         }
         if btn(ui,box_at(x+close_x,y+431.,101.,34.),tr("닫기", "Close"),kind!=Popup::Record){self.popup=None;}
         if go{self.action=Action::Prepare(self.options.mode);}
+    }
+    fn shortcut_cards(&mut self,ui:&mut Ui,origin:Pos2,prefs:Prefs,status:[bool;resident::COUNT]){
+        let p=ui.painter().clone();
+        for (offset,title,color) in [(102.,tr("캡처","Capture"),BRAND),(305.,tr("녹화","Record"),RED)]{
+            let at=origin+vec2(0.,offset);
+            let heading=p.text(at,Align2::LEFT_CENTER,title,font(13.,true),color);
+            p.hline(heading.right()+12. ..=origin.x+486.,at.y,(1.,EDGE));
+        }
+        // Home order is visual only. Keep the disk and WM_HOTKEY slots stable.
+        let mut card=|slot:usize,r:Rect,icon:Option<Icon>|{
+            let active=self.key_slot==Some(slot);
+            let failed=prefs.keys[slot].is_some()&&!status[slot];
+            let h=hit(ui,r);
+            let (fill,border,ink)=if active{(TINT,BRAND,BRAND)}
+                else if failed{(DANGER,alpha(RED,140),RED)}
+                else if h.hovered(){(PALE,BRAND,BRAND)}
+                else{(BG,EDGE,if prefs.keys[slot].is_some(){INK}else{SUB})};
+            panel(&p,r,10,fill,border);
+            let mark=r.min+vec2(20.,21.);
+            if let Some(icon)=icon{
+                symbol(&p,mark,17.,icon,BRAND);
+            }else if slot==resident::SHORTCUTS.len(){
+                p.circle_filled(mark,5.,CORAL);
+            }else{
+                for dx in [-3.,3.]{p.rect_filled(center(mark+vec2(dx,0.),3.,11.),1,CORAL);}
+            }
+            label(&p,mark+vec2(16.,0.),resident::action_name(slot),14.,true,TEXT);
+            let cap=r.shrink(7.).with_min_y(r.top()+38.);
+            p.rect_filled(cap,6,if active{BRAND}else if failed{alpha(RED,24)}else{RAISED});
+            let text=if active{tr("키 입력 대기 중…","Press keys…").into()}
+                else{prefs.label(slot).unwrap_or_else(||tr("지정 안 함","Not set").into())};
+            let width=p.layout_no_wrap(text.clone(),font(13.5,true),ink).size().x;
+            let size=13.5*((cap.width()-6.)/width).min(1.);
+            mid(&p,cap.center(),text,size,true,if active{TINT}else{ink});
+            if h.clicked(){
+                self.key_slot=if active{None}else{Some(slot)};
+                self.key_error=None;
+                ui.ctx().request_repaint();
+            }
+        };
+        let modes=[(Mode::Area,Icon::Area),(Mode::Window,Icon::Window),(Mode::Full,Icon::Full),
+            (Mode::Unit,Icon::Element),(Mode::Fixed(0,0),Icon::Fixed),(Mode::Scroll,Icon::Scroll)];
+        for (i,(mode,icon)) in modes.into_iter().enumerate(){
+            let slot=resident::SHORTCUTS.iter().position(|&(m,_)|m==mode).unwrap();
+            let pos=origin+vec2((i%3) as f32*165.,120.+(i/3) as f32*87.);
+            card(slot,Rect::from_min_size(pos,vec2(156.,78.)),Some(icon));
+        }
+        for i in 0..resident::REC_KEYS.len(){
+            let pos=origin+vec2(i as f32*248.,323.);
+            card(resident::SHORTCUTS.len()+i,Rect::from_min_size(pos,vec2(238.,78.)),None);
+        }
     }
     fn notices(&mut self,ui:&mut Ui,area:Rect){
         // Index only on first use. Painting all license pages on every

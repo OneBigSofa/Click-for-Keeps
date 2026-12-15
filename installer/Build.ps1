@@ -11,7 +11,7 @@ try {
 } finally { Pop-Location }
 Push-Location $PSScriptRoot
 try {
-    $ver='1.4.7'
+    $ver='1.4.8'
     $zip="Click for Keeps $ver Windows x64.zip"
     $toolsZip='.build/wix314-binaries.zip'
     [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '.build'))
@@ -38,8 +38,8 @@ try {
     $dest=[IO.File]::Create("$stage/Keeps.ico")
     try {$ico.Save($dest)} finally {$dest.Dispose();$ico.Dispose()}
     $targets=@(
-        @{Culture='ko-kr';Lang='1042';Id='B3584DD6-D12F-427F-B52F-FA4040FED7CE'},
-        @{Culture='en-us';Lang='1033';Id='18827B66-467A-41F4-8841-61F0A8ECD926'}
+        @{Culture='ko-kr';Lang='1042';Id='01A277E5-8A25-7E83-89D2-8FA2631D9C1C'},
+        @{Culture='en-us';Lang='1033';Id='01A277E5-8A50-7C6E-B955-76D7B8F9A967'}
     )
     foreach($t in $targets){
         $culture=$t.Culture

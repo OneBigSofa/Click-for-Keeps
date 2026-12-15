@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $dir=Split-Path -Parent $PSScriptRoot
 $testRoot=Join-Path $PSScriptRoot ('.build/test-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-$ver='1.4.7'
+$ver='1.4.8'
 Expand-Archive -LiteralPath "$dir/Click for Keeps $ver Windows x64.zip" -DestinationPath "$testRoot/portable"
 $setup=Get-Item "$dir/Click-for-Keeps-$ver-Windows-x64-Setup.exe"
 $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($setup.FullName))

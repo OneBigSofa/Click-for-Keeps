@@ -8,6 +8,8 @@ use windows_sys::Win32::{
     Foundation::*,Graphics::Gdi::*,System::LibraryLoader::GetModuleHandleW,
     UI::{WindowsAndMessaging::*,HiDpi::GetDpiForWindow,Input::KeyboardAndMouse::*}
 };
+#[path="record_frame.rs"] mod frame;
+use frame::Selection;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain([0]).collect()}
 #[derive(Clone,Copy,PartialEq,Eq)]
 pub enum Stage{Selecting,Ready,Starting,Recording,Paused,Saving}
@@ -76,8 +78,8 @@ impl Drag{
         let (dx,dy)=(pt.0-self.pos.0,pt.1-self.pos.1);
         let mut r=self.rect;
         if self.edges==0{
-            r.x=(r.x+dx).clamp(desk.x,desk.x+desk.w-r.w);
-            r.y=(r.y+dy).clamp(desk.y,desk.y+desk.h-r.h);
+            r.x=(r.x+dx).clamp(desk.x,desk.x+(desk.w-r.w).max(0));
+            r.y=(r.y+dy).clamp(desk.y,desk.y+(desk.h-r.h).max(0));
         }else{
             if self.edges&LEFT!=0{let right=r.x+r.w;r.x=(r.x+dx).clamp(desk.x,right-64);r.w=right-r.x;}
             if self.edges&TOP!=0{let bottom=r.y+r.h;r.y=(r.y+dy).clamp(desk.y,bottom-64);r.h=bottom-r.y;}
@@ -92,7 +94,7 @@ pub struct Panel{
     phase:super::Arc<super::AtomicU8>,
     bar:HWND,frame:HWND,font:HFONT,owner:HWND,main_front:bool,english:bool,
     pub area:Bounds,desk:Bounds,options:Options,
-    strip:Bounds,scale:f32,border:i32,
+    strip:Bounds,scale:f32,selection:Option<Selection>,
     stage:Stage,seconds:u64,drag:Option<Drag>,bar_drag:Option<Drag>,manual:bool,excluded:bool
 }
 impl Drop for Panel{
@@ -124,10 +126,11 @@ impl Panel{
             let mut s=Self{phase,key,blink_start:std::time::Instant::now(),border_on:false,resume_blocked:false,
                 bar:create(&tr_format!("{} · 녹화 제어", "{} · Recording controls",crate::brand::NAME),WS_EX_APPWINDOW),
                 frame:create(&tr_format!("{} · 녹화 범위", "{} · Recording area",crate::brand::NAME),WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|edge_style),desk,options,owner,main_front:false,
-                area,strip:Bounds::default(),scale:1.,border:0,font:null_mut(),stage:Stage::Ready,seconds:0,english:crate::i18n::english(),
+                area,strip:Bounds::default(),scale:1.,selection:None,font:null_mut(),stage:Stage::Ready,seconds:0,english:crate::i18n::english(),
                 drag:None,bar_drag:None,manual:false,excluded:false};
             if s.bar.is_null()||s.frame.is_null(){return Err(tr("녹화 표시창을 만들 수 없어요.", "Could not open recording controls.").into());}
-            s.scale=(GetDpiForWindow(s.bar) as f32/96.).clamp(1.,2.);
+            let max_scale=(desk.w as f32/476.).clamp(1.,2.);
+            s.scale=(GetDpiForWindow(s.bar) as f32/96.).clamp(1.,max_scale);
             s.font=CreateFontW(-s.px(14),0,0,0,600,0,0,0,1,0,0,5,0,wide("NanumGothic").as_ptr());
             // Ready must be visible, including over remote displays.
             s.layout();
@@ -217,31 +220,24 @@ impl Panel{
             }
         }
     }
-    fn handles(&self)->Vec<(i32,i32,i32,u8)>{
-        if !self.customizable(){return Vec::new();}
-        let b=self.border;
-        let (w,h)=(self.area.w+2*b,self.area.h+2*b);
-        let radius=self.px(6).min(self.area.w.min(self.area.h)/8);
-        let mut dots=vec![];
-        for (x,dx) in [(b+radius,LEFT),(w/2,0),(w-b-radius,RIGHT)]{
-            for (y,dy) in [(b+radius,TOP),(h/2,0),(h-b-radius,BOTTOM)]{
-                let edges=dx|dy;
-                dots.push((x,y,if edges==0{radius*2}else{radius},edges));
-            }
-        }
-        dots
-    }
     unsafe fn layout(&mut self){
         let r=self.area;
         let b=if self.ready(){self.px(5)}else{self.px(3)};
-        self.border=b;
-        let (x,y,w,h)=(r.x-b,r.y-b,r.w+2*b,r.h+2*b);
+        let outline=Bounds{x:r.x-b,y:r.y-b,w:r.w+2*b,h:r.h+2*b};
+        let mut mi:MONITORINFO=zeroed();
+        mi.cbSize=size_of::<MONITORINFO>() as u32;
+        let monitor=MonitorFromRect(&RECT{left:r.x,top:r.y,right:r.x+r.w,bottom:r.y+r.h},MONITOR_DEFAULTTONEAREST);
+        let work=if GetMonitorInfoW(monitor,&mut mi)!=0{
+            Bounds::between((mi.rcWork.left,mi.rcWork.top),(mi.rcWork.right,mi.rcWork.bottom))
+        }else{self.desk};
+        self.selection=self.customizable().then(||Selection::new(outline,work,self.scale));
+        let window=self.selection.map_or(outline,|s|s.window);
         if self.full(){
             self.layout_full_frame();
         }else{
-            self.layout_selection(x,y,w,h,b);
+            self.layout_selection(window,b);
         }
-        self.layout_strip(r,y,h);
+        self.layout_strip(r,window,work);
         self.paint();
     }
     unsafe fn layout_full_frame(&mut self){
@@ -254,19 +250,14 @@ impl Panel{
         SetLayeredWindowAttributes(self.frame,0,if self.border_on{255}else{0},LWA_ALPHA);
         SetWindowPos(self.frame,HWND_TOPMOST,r.x,r.y,r.w,r.h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
     }
-    unsafe fn layout_selection(&mut self,x:i32,y:i32,w:i32,h:i32,b:i32){
-        let region=CreateRectRgn(0,0,w,h);
-        let inset=if self.ready(){b+self.px(2)}else{b};
-        let inner=CreateRectRgn(inset,inset,w-inset,h-inset);
-        if region.is_null()||inner.is_null(){self.fail_frame(region,inner);return;}
-        CombineRgn(region,region,inner,RGN_DIFF);
-        DeleteObject(inner);
-        // The eight resize handles and the centre grip exist only in Ready.
-        for (cx,cy,t,_) in self.handles(){
-            let handle=CreateRectRgn(cx-t,cy-t,cx+t,cy+t);
-            CombineRgn(region,region,handle,RGN_OR);
-            DeleteObject(handle);
-        }
+    unsafe fn layout_selection(&mut self,window:Bounds,b:i32){
+        let Bounds{x,y,w,h}=window;
+        let region=if let Some(selection)=self.selection{
+            selection.region()
+        }else{
+            frame::recording_region(w,h,b)
+        };
+        if region.is_null(){self.fail_frame(region,null_mut());return;}
         if SetWindowRgn(self.frame,region,1)==0{self.fail_frame(region,null_mut());return;}
         let layer=if self.main_front{
             SetWindowPos(self.frame,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
@@ -274,20 +265,20 @@ impl Panel{
         }else{HWND_TOPMOST};
         SetWindowPos(self.frame,layer,x,y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
     }
-    unsafe fn layout_strip(&mut self,r:Bounds,y:i32,h:i32){
+    unsafe fn layout_strip(&mut self,r:Bounds,window:Bounds,work:Bounds){
         let height=self.px(if self.show_hint(){78}else{48});
         if !self.manual{
-            let mut mi:MONITORINFO=zeroed();
-            mi.cbSize=size_of::<MONITORINFO>() as u32;
-            let screen=MonitorFromRect(&RECT{left:r.x,top:r.y,right:r.x+r.w,bottom:r.y+r.h},MONITOR_DEFAULTTONEAREST);
-            GetMonitorInfoW(screen,&mut mi);
-            let work=mi.rcWork;
             let width=self.px(476);
-            let left=(r.x+(r.w-width)/2).clamp(work.left,(work.right-width).max(work.left));
-            let top=if y-height-6>=work.top{y-height-6}
-                else if y+h+6+height<=work.bottom{y+h+6}
-                else{work.top+8};
-            self.strip=Bounds{x:left,y:top.clamp(work.top,(work.bottom-height).max(work.top)),w:width,h:height};
+            let left=(r.x+(r.w-width)/2).clamp(work.x,(work.x+work.w-width).max(work.x));
+            let above=window.y-height-6;
+            let below=window.y+window.h+6;
+            let limit=(work.y+work.h-height).max(work.y);
+            let mut top=if above>=work.y{above}else if below<=limit{below}else{work.y+8};
+            top=top.clamp(work.y,limit);
+            if self.selection.is_some_and(|s|overlaps(s.badge,Bounds{x:left,y:top,w:width,h:height})){
+                top=(limit-8).max(work.y);
+            }
+            self.strip=Bounds{x:left,y:top,w:width,h:height};
         }else if self.strip.h!=height{
             self.strip.h=height;
             self.strip.y=self.strip.y.min(self.desk.y+self.desk.h-height);
@@ -341,16 +332,8 @@ impl Panel{
             }else{self.paint();}
         }
     }
-    fn edge(&self,(x,y):(i32,i32))->u8{
-        let r=self.area;
-        for (cx,cy,t,edge) in self.handles(){
-            if (x-r.x+self.border-cx).abs()<=t && (y-r.y+self.border-cy).abs()<=t{return edge;}
-        }
-        let near=self.px(13);
-        let mut edge=0;
-        if x<=r.x+near{edge|=LEFT;}else if x>=r.x+r.w-near{edge|=RIGHT;}
-        if y<=r.y+near{edge|=TOP;}else if y>=r.y+r.h-near{edge|=BOTTOM;}
-        edge
+    fn edge(&self,pt:(i32,i32))->u8{
+        self.selection.map_or(0,|s|s.edge(pt))
     }
 
     fn text(&self,dc:HDC,x:i32,y:i32,s:&str,c:u32){
@@ -358,24 +341,16 @@ impl Panel{
     }
     unsafe fn paint(&self){
         let r=self.area;
-        let b=self.border;
+        let b=self.px(3);
         let f=GetDC(self.frame);
         if !f.is_null(){
-            let (w,h)=if self.full(){(r.w,r.h)}else{(r.w+2*b,r.h+2*b)};
-            fill(f,0,0,w,h,self.color());
-            for (cx,cy,t,edges) in self.handles(){
-                fill(f,cx-t,cy-t,2*t,2*t,chrome::BAR);
-                fill(f,cx-t+1,cy-t+1,2*t-2,2*t-2,chrome::GRIP);
-                if edges==0{
-                    fill(f,cx-1,cy-t+3,2,2*t-6,chrome::BAR);
-                    fill(f,cx-t+3,cy-1,2*t-6,2,chrome::BAR);
-                    for j in 0..4{
-                        for dir in [-1,1]{
-                            fill(f,cx-j,cy+dir*(t-4-j),j*2+1,1,chrome::BAR);
-                            fill(f,cx+dir*(t-4-j),cy-j,1,j*2+1,chrome::BAR);
-                        }
-                    }
-                }
+            if let Some(selection)=self.selection{
+                let old=SelectObject(f,self.font);
+                selection.paint(f,r);
+                SelectObject(f,old);
+            }else{
+                let (w,h)=if self.full(){(r.w,r.h)}else{(r.w+2*b,r.h+2*b)};
+                fill(f,0,0,w,h,self.color());
             }
             ReleaseDC(self.frame,f);
         }
@@ -387,7 +362,14 @@ impl Panel{
         fill(dc,0,0,self.strip.w,self.strip.h,chrome::BAR);
         fill(dc,0,0,p(5),self.strip.h,self.color());
         let (name,primary,secondary)=match self.stage{
-            Stage::Ready=>(format!("{} × {}",r.w,r.h),tr("녹화 시작", "Record"),tr("취소", "Cancel")),
+            Stage::Ready=>{
+                let name=match self.options.mode{
+                    Mode::Full=>format!("{} × {}",r.w,r.h),
+                    Mode::Window=>tr("창 녹화","Record window").into(),
+                    _=>tr("영역 녹화","Record area").into(),
+                };
+                (name,tr("녹화 시작", "Record"),tr("취소", "Cancel"))
+            }
             Stage::Selecting|Stage::Starting=>(tr("준비 중", "Preparing").into(),tr("잠시만요", "Please wait"),""),
             Stage::Recording=>(tr_format!("녹화 중  {}", "REC  {}",clock(self.seconds)),tr("일시 정지", "Pause"),tr("저장 종료", "Stop & save")),
             Stage::Paused=>(tr_format!("일시 정지  {}", "Paused  {}",clock(self.seconds)),tr("계속 녹화", "Resume"),tr("저장 종료", "Stop & save")),
@@ -398,7 +380,7 @@ impl Panel{
         };
         self.text(dc,16,6,&name,0xffffff);
         self.text(dc,159,6,sound,chrome::MINT);
-        let hint=if self.customizable(){tr("가운데로 이동  ·  테두리로 크기 조절", "Drag to move · Resize at edges")}
+        let hint=if self.customizable(){tr("크기 표시를 끌어 이동  ·  테두리로 조절", "Drag size tag to move · Edges resize")}
             else if self.ready(){tr("전체 화면  ·  시작 전 범위를 확인하세요", "Full screen · Check the area")}
             else if self.full() && self.stage==Stage::Paused{tr("지금은 녹화되지 않아요", "Nothing is being recorded")}
             else if !self.full() && !self.excluded && overlaps(self.strip,r){tr("제어창이 영상에 나올 수 있어요", "Controls may appear in video")}
@@ -454,7 +436,7 @@ impl Panel{
                             return Some(if self.ready(){Command::Toggle}else{Command::Pause});
                         }
                         if !bar && self.customizable(){
-                            self.drag=Some(Drag{pos:pt,rect:self.area,edges:if bar{0}else{self.edge(pt)}});
+                            self.drag=Some(Drag{pos:pt,rect:self.area,edges:self.edge(pt)});
                             SetCapture(m.hwnd);
                         }else if bar{
                             self.bar_drag=Some(Drag{pos:pt,rect:self.strip,edges:0});
@@ -465,7 +447,7 @@ impl Panel{
                     WM_MOUSEMOVE=>{
                         let cursor=if bar{if pt.1-self.strip.y<self.px(48) && pt.0-self.strip.x>=self.px(268){IDC_HAND}else{IDC_SIZEALL}}
                             else if !self.customizable(){IDC_ARROW}
-                            else{match self.edge(pt){0=>IDC_SIZEALL,1|4=>IDC_SIZEWE,2|8=>IDC_SIZENS,3|12=>IDC_SIZENWSE,_=>IDC_SIZENESW}};
+                            else{match self.drag.map_or_else(||self.edge(pt),|d|d.edges){0=>IDC_SIZEALL,1|4=>IDC_SIZEWE,2|8=>IDC_SIZENS,3|12=>IDC_SIZENWSE,_=>IDC_SIZENESW}};
                         SetCursor(LoadCursorW(null_mut(),cursor));
                         if let Some(d)=self.drag{
                             self.area=d.moved(self.desk,pt);self.layout();

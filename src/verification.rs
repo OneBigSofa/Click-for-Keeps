@@ -339,7 +339,7 @@ fn recording_key_labels_in_both_dialogs(){
             for (i,((action,_),_,_)) in resident::REC_KEYS.into_iter().enumerate(){
                 let key=bounds(&Prefs::default().label(resident::SHORTCUTS.len()+i).unwrap());
                 let name=bounds(action);
-                assert!(key.left()-name.right()>=10.,"{action} needs more space");
+                assert!(key.top()-name.bottom()>=6. && key.center().x>name.left() && key.center().x<name.left()+202.,"{action} must sit above its key");
                 assert!(screen.contains_rect(key) && screen.contains_rect(name));
             }
         }
@@ -353,7 +353,7 @@ fn shortcut_editing_cancel_and_conflict(){
     let mut app=Studio::init(0);
     app.popup=Some(Popup::Shortcuts);
     tick(&mut app,&ctx,vec![]);
-    click(&mut app,&ctx,pos2(560.,410.));
+    click(&mut app,&ctx,pos2(408.,428.));
     assert_eq!(app.key_slot,Some(6));
     let key=|key,m|Event::Key{key,physical_key:Some(key),pressed:true,repeat:false,modifiers:m};
     tick(&mut app,&ctx,vec![key(Key::P,Modifiers::CTRL|Modifiers::SHIFT)]);
@@ -362,6 +362,36 @@ fn shortcut_editing_cancel_and_conflict(){
     tick(&mut app,&ctx,vec![key(Key::Escape,Modifiers::default())]);
     assert!(app.key_slot.is_none() && app.popup==Some(Popup::Shortcuts));
     assert_eq!(app.prefs(),Prefs::default());
+}
+
+#[test]
+fn shortcut_cards_keep_the_original_slots(){
+    let ctx=Context::default();
+    crate::art::setup(&ctx);
+    let mut app=Studio::init(0);
+    app.popup=Some(Popup::Shortcuts);
+    for lang in [Language::Korean,Language::English]{
+        i18n::TEST_LANGUAGE.set(Some(lang));
+        let out=ctx.run(RawInput{screen_rect:Some(box_at(0.,0.,900.,592.)),..Default::default()},|ctx|app.draw(ctx,true));
+        let key_at=|letter:char|out.shapes.iter().rev().find_map(|s|match &s.shape{
+            Shape::Text(t) if t.galley.text()==format!("Ctrl + Shift + {letter}")=>Some(t.pos+t.galley.size()*0.5),
+            _=>None
+        }).unwrap();
+        for (i,(letter,slot)) in [('C',0),('W',1),('A',3),('D',2),('F',5),('S',4),('R',6),('P',7)].into_iter().enumerate(){
+            let pos=key_at(letter);
+            let name=resident::action_name(slot);
+            assert!(out.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t)
+                if t.galley.text()==name && t.pos.y<pos.y && pos.y-t.pos.y<50. &&
+                (pos.x-t.pos.x-if i<6{42.}else{83.}).abs()<2.)), "{name}: {letter}");
+            let prev=key_at(['C','C','W','C','D','F','D','R'][i]);
+            if i==3||i==6{assert!(pos.y>prev.y)}else if i>0{assert!(pos.x>prev.x && pos.y==prev.y)}
+            click(&mut app,&ctx,pos);
+            assert_eq!(app.key_slot,Some(slot));
+            click(&mut app,&ctx,pos);
+            assert!(app.key_slot.is_none());
+        }
+    }
+    i18n::TEST_LANGUAGE.set(None);
 }
 
 #[test]
