@@ -903,7 +903,7 @@ dependencies = [
 
 [[package]]
 name = "hancut"
-version = "1.4.8"
+version = "1.4.13"
 dependencies = [
  "eframe",
  "image",

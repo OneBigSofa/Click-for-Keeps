@@ -9,7 +9,17 @@ use windows_sys::Win32::{
     System::{DataExchange::*,LibraryLoader::GetModuleHandleW,Memory::*,SystemInformation::GetLocalTime},
     UI::{Controls::Dialogs::*,HiDpi::*,Input::KeyboardAndMouse::*,WindowsAndMessaging::*}
 };
-pub type CaptureResult=Result<Option<RgbaImage>,String>;
+// A partial scroll is still a successful screenshot. Keep the explanation
+// with the pixels, rather than sending it through the no-image error path.
+pub struct Shot {
+    pub image:RgbaImage,
+    pub mode:Mode,
+    pub notice:Option<String>,
+}
+type CaptureResult=Result<Option<Shot>,String>;
+fn captured(mode:Mode,image:RgbaImage)->CaptureResult {
+    Ok(Some(Shot{mode,image,notice:None}))
+}
 pub type Job<T>=mpsc::Receiver<Result<Option<T>,String>>;
 // Win32 COLORREF is BGR, unlike the RGBA editor. Share one palette between
 // the selection outlines, scroll capture and floating recording controls.
@@ -133,8 +143,23 @@ impl Bounds {
     fn nonempty(self)->bool{self.w>0 && self.h>0}
 }
 
-pub fn begin<T:Send+'static>(owner:isize,notify:isize,mode:Mode,delay:u32,
-    on_capture:impl FnOnce(RgbaImage)->T+Send+'static)->Result<Job<T>,String>{
+// Only affect our own capture windows. SW_HIDE alone can leave a fading copy
+// in the desktop bitmap even after IsWindowVisible has returned false.
+unsafe fn disable_transitions(hwnd:HWND)->bool {
+    let disable:BOOL=1;
+    DwmSetWindowAttribute(hwnd,DWMWA_TRANSITIONS_FORCEDISABLED as u32,
+        (&disable as *const BOOL).cast(),size_of::<BOOL>() as u32)>=0
+}
+
+pub(crate) unsafe fn hide_for_capture(hwnd:HWND){
+    let immediate=disable_transitions(hwnd);
+    ShowWindow(hwnd,SW_HIDE);
+    if !immediate { thread::sleep(Duration::from_millis(200)); }
+    let _=DwmFlush();
+}
+
+pub fn begin<T:Send+'static>(owner:isize,notify:isize,mode:Mode,delay:u32,pointer:PhotoPointer,
+    on_capture:impl FnOnce(Shot)->T+Send+'static)->Result<Job<T>,String>{
     let hwnd=owner as HWND;
     if hwnd.is_null() || unsafe{IsWindow(hwnd)}==0 {return Err(tr("앱 창을 찾지 못했어요.", "App window not found.").into());}
     let (tx,rx)=mpsc::channel();
@@ -143,7 +168,7 @@ pub fn begin<T:Send+'static>(owner:isize,notify:isize,mode:Mode,delay:u32,
             SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             // Only a completed capture reaches clipboard / disk. Keep PNG
             // compression on this worker even when the editor is hidden.
-            capture(owner as HWND,mode,delay).map(|image|image.map(on_capture))
+            capture(owner as HWND,mode,delay,pointer).map(|image|image.map(on_capture))
         })).unwrap_or_else(|_|Err(tr("캡처 중 문제가 생겼어요.", "An error occurred during capture.").into()));
         let _=tx.send(result);
         // Wake the native message loop even when winit is not painting.
@@ -153,6 +178,51 @@ pub fn begin<T:Send+'static>(owner:isize,notify:isize,mode:Mode,delay:u32,
         return Err(tr("캡처를 시작할 수 없어요.", "Could not start capture.").into());
     }
     Ok(rx)
+}
+
+// Own the original cursor until selection ends. Neither the crosshair nor the
+// pointer that clicks Done belongs in the screenshot.
+pub enum PhotoPointer {
+    Frozen(Option<StillCursor>),
+    AtCapture,
+}
+impl PhotoPointer {
+    pub fn start(enabled:bool,shortcut:bool)->Self {
+        if !enabled {Self::Frozen(None)}
+        else if shortcut {Self::Frozen(unsafe{StillCursor::snapshot()})}
+        else {Self::AtCapture}
+    }
+    fn resolve(self)->Option<StillCursor>{
+        match self {
+            Self::Frozen(cursor)=>cursor,
+            Self::AtCapture=>unsafe{StillCursor::snapshot()},
+        }
+    }
+}
+// Private CopyIcon handle; ownership moves to the worker, never a borrowed HCURSOR.
+pub struct StillCursor { icon:isize, point:(i32,i32), hotspot:(i32,i32) }
+impl StillCursor {
+    unsafe fn snapshot()->Option<Self>{
+        let mut info=CURSORINFO{cbSize:size_of::<CURSORINFO>() as _,..zeroed()};
+        if GetCursorInfo(&mut info)==0 || info.flags!=CURSOR_SHOWING {return None;}
+        Self::copy(info.hCursor,(info.ptScreenPos.x,info.ptScreenPos.y))
+    }
+    unsafe fn copy(cursor:HCURSOR, point:(i32,i32))->Option<Self>{
+        let mut info:ICONINFO=zeroed();
+        if GetIconInfo(cursor,&mut info)==0{return None;}
+        for bm in [info.hbmColor,info.hbmMask]{if !bm.is_null(){DeleteObject(bm);}}
+        let icon=CopyIcon(cursor);
+        if icon.is_null(){return None;}
+        Some(Self{icon:icon as isize,point,hotspot:(info.xHotspot as i32,info.yHotspot as i32)})
+    }
+    unsafe fn draw(&self,dc:HDC,screen:Bounds){
+        // Zero dimensions without DI_DEFAULTSIZE keep the actual cursor size.
+        DrawIconEx(dc,self.point.0-screen.x-self.hotspot.0,
+            self.point.1-screen.y-self.hotspot.1,self.icon as HICON,0,0,0,null_mut(),DI_NORMAL);
+    }
+}
+impl Drop for StillCursor{
+    fn drop(&mut self){unsafe{DestroyIcon(self.icon as HICON);}}
 }
 
 struct Surface { dc:HDC, bitmap:HBITMAP, previous:HGDIOBJ, bits:*mut u8, w:i32,h:i32 }
@@ -186,6 +256,10 @@ impl Surface{
         GdiFlush();
         if ok==0 {return Err(tr("화면을 읽을 수 없어요. 잠금을 확인하세요.", "Could not read the screen. Check if it is locked.").into());}
         Ok(frame)
+    }
+    unsafe fn photo(&self,screen:Bounds,area:Bounds,pointer:Option<&StillCursor>)->RgbaImage{
+        if let Some(c)=pointer.filter(|c|area.contains(c.point)){c.draw(self.dc,screen);GdiFlush();}
+        self.image(area.local(screen))
     }
     unsafe fn image(&self,sel:Bounds)->RgbaImage{
         let r=sel.clip(Bounds{x:0,y:0,w:self.w,h:self.h});
@@ -226,7 +300,7 @@ pub fn pick_recording(mode:Mode)->Result<Option<Bounds>,String>{
         let frame=Surface::grab(desk)?;
         let mut wins=Vec::<(HWND,Bounds)>::new();
         if mode==Mode::Window{EnumWindows(Some(gather),&mut wins as *mut _ as isize);}
-        let choice=select(&frame,desk,mode,&wins,&mut vec![],true)?;
+        let choice=select(&frame,desk,mode,&wins,true,None)?;
         Ok(choice.map(|(rect,_)|rect))
     }
 }
@@ -282,7 +356,7 @@ impl Screen{
     }
 }
 
-unsafe fn capture(owner:HWND,mode:Mode,delay:u32)->CaptureResult{
+unsafe fn capture(owner:HWND,mode:Mode,delay:u32,pointer:PhotoPointer)->CaptureResult{
     let time=Instant::now()+Duration::from_millis(115+delay as u64*1000);
     while Instant::now()<time{
         if GetAsyncKeyState(VK_ESCAPE as i32)<0 {return Ok(None)}
@@ -292,24 +366,23 @@ unsafe fn capture(owner:HWND,mode:Mode,delay:u32)->CaptureResult{
     if IsWindowVisible(owner)!=0 && IsIconic(owner)==0 {return Err(tr("앱 창을 숨길 수 없어 캡처를 중지했어요.", "Capture stopped because the app could not hide its window.").into());}
     let r=Bounds{x:GetSystemMetrics(SM_XVIRTUALSCREEN),y:GetSystemMetrics(SM_YVIRTUALSCREEN),
         w:GetSystemMetrics(SM_CXVIRTUALSCREEN),h:GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    let pointer=pointer.resolve();
     let frame=Surface::grab(r)?;
-    if mode==Mode::Full{return Ok(Some(frame.image(r.local(r))))}
+    if mode==Mode::Full{return captured(mode,frame.photo(r,r,pointer.as_ref()))}
     let mut windows=Vec::<(HWND,Bounds)>::new();
-    if matches!(mode,Mode::Window|Mode::Unit) {
+    if matches!(mode,Mode::Area|Mode::Window|Mode::Scroll) {
         EnumWindows(Some(gather),&mut windows as *mut _ as isize);
     }
     if let Mode::Fixed(w,h)=mode {
         if w<1 || h<1 || w>r.w || h>r.h {return Err(tr("캡처 크기가 화면을 벗어나요. 더 작은 값을 지정해 주세요.", "Selection exceeds the display. Try a smaller size.").into());}
     }
-    let mut path=vec![];
-    let Some((area,win))=select(&frame,r,mode,&windows,&mut path,false)? else{return Ok(None)};
-    if mode==Mode::Free{
-        return lasso(frame.image(area.local(r)),area,&path).map(Some)
-    }
+    let Some((area,win))=select(&frame,r,mode,&windows,false,pointer.as_ref())? else{return Ok(None)};
     if mode==Mode::Scroll{
-        let img=frame.image(area.local(r));
+        let first=frame.image(area.local(r));
+        let stamped=pointer.as_ref().filter(|c|area.contains(c.point))
+            .map(|c|frame.photo(r,area,Some(c)));
         drop(frame);
-        return scroll_capture(area,img)
+        return scroll::run(area,first,stamped,&windows)
     }
     if !win.is_null() {
         // Prefer the complete selected window when it can be brought forward.
@@ -319,13 +392,13 @@ unsafe fn capture(owner:HWND,mode:Mode,delay:u32)->CaptureResult{
                 if let Some(bounds)=window_bounds(win) {
                     let fresh=bounds.clip(r);
                     if fresh.nonempty(){
-                        if let Ok(bitmap)=Surface::grab(fresh){return Ok(Some(bitmap.image(fresh.local(fresh))))}
+                        if let Ok(bitmap)=Surface::grab(fresh){return captured(mode,bitmap.photo(fresh,fresh,pointer.as_ref()))}
                     }
                 }
             }
         }
     }
-    Ok(Some(frame.image(area.local(r))))
+    captured(mode,frame.photo(r,area,pointer.as_ref()))
 }
 unsafe fn window_bounds(hwnd:HWND)->Option<Bounds>{
     let mut rect:RECT=zeroed();
@@ -401,7 +474,10 @@ fn selection_reticle_has_clear_center_and_contrast(){
     }
 }
 
-unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],path:&mut Vec<(i32,i32)>,record:bool)
+#[path = "snap.rs"]
+mod snap;
+
+unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],record:bool,pointer:Option<&StillCursor>)
     -> Result<Option<(Bounds,HWND)>,String> {
     let dark=frame.dim()?;
     let back=Surface::new(desk.w,desk.h)?;
@@ -414,6 +490,7 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
     let hwnd=CreateWindowExW(WS_EX_TOPMOST|WS_EX_APPWINDOW,class.as_ptr(),title.as_ptr(),WS_POPUP,
         desk.x,desk.y,desk.w,desk.h,null_mut(),null_mut(),module,null());
     if hwnd.is_null(){return Err(tr("선택 창을 만들지 못했어요.", "Could not open the selection window.").into());}
+    disable_transitions(hwnd);
     let scale=(GetDpiForWindow(hwnd) as f32/96.).max(1.);
     let px=|n:i32|(n as f32*scale).round() as i32;
     let font=CreateFontW(-px(16),0,0,0,600,0,0,0,1,0,0,5,0,wide("NanumGothic").as_ptr());
@@ -428,7 +505,11 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
     SetCapture(hwnd);
     SetCursor(null_mut());
     let started=Instant::now();
-    let mut anchor=None;
+    let mut anchor:Option<(i32,i32)>=None;
+    let combined=!record && mode==Mode::Area;
+    let mut snap=snap::Snap::default();
+    let mut gesture=AreaGesture::default();
+    let mut wheel=0;
     let mut cursor:POINT=zeroed();
     GetCursorPos(&mut cursor);
     let mut pos=(cursor.x,cursor.y);
@@ -436,9 +517,8 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
     let choose=|pt:(i32,i32),a:Option<(i32,i32)>|->(Bounds,HWND){
         if let Mode::Fixed(w,h)=mode{
             return (fixed(desk,pt,w,h),null_mut())
-        }else if matches!(mode,Mode::Window|Mode::Unit) {
+        }else if mode==Mode::Window {
             if let Some(&(handle,r))=windows.iter().find(|(_,r)|r.contains(pt)){
-                if mode==Mode::Unit{return (unit_bounds(handle,r.clip(desk),pt),null_mut());}
                 return (r.clip(desk),handle)
             }
         }else if let Some(start)=a{
@@ -452,19 +532,26 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
             match msg.message{
                 WM_QUIT|WM_CLOSE|WM_RBUTTONDOWN|WM_CANCELMODE=>break 'events None,
                 WM_KEYDOWN|WM_SYSKEYDOWN if msg.wParam==VK_ESCAPE as usize=>break 'events None,
+                WM_MOUSEWHEEL if combined && anchor.is_none()=>{
+                    wheel+=(msg.wParam>>16) as i16 as i32;
+                    while wheel.abs()>=120{
+                        snap.cycle(wheel>0);
+                        wheel-=wheel.signum()*120;
+                    }
+                    dirty=true;
+                }
                 WM_LBUTTONDOWN|WM_LBUTTONUP|WM_MOUSEMOVE=>{
                     // Posted mouse events carry physical screen coordinates, including negative origins.
                     pos=(msg.pt.x,msg.pt.y);
-                    if msg.message==WM_LBUTTONDOWN{anchor=Some(pos);path.clear();}
-                    if mode==Mode::Free && anchor.is_some() && path.last()!=Some(&pos)&&path.len()<20_000{path.push(pos);}
+                    if msg.message==WM_LBUTTONDOWN{
+                        anchor=Some(pos);
+                        if combined {gesture.press(pos,snap.highlighted());}
+                    }
+                    if combined {gesture.motion(pos,px(4));}
                     if msg.message==WM_LBUTTONUP && anchor.is_some() {
-                        if mode==Mode::Free{
-                            if path.len()>2{break 'events Some((outline(path).clip(desk),null_mut()));}
-                            path.clear();anchor=None;dirty=true;continue;
-                        }
-                        let hit=choose(pos,anchor);
+                        let hit=if combined {(gesture.rect(pos,snap.highlighted(),desk),null_mut())} else {choose(pos,anchor)};
                         if hit.0.nonempty(){break 'events Some(hit)}
-                        anchor=None;
+                        anchor=None;gesture=AreaGesture::default();
                     }
                     dirty=true;
                 }
@@ -476,17 +563,14 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
            (started.elapsed()>Duration::from_millis(320) && GetForegroundWindow()!=hwnd) {
             break None;
         }
+        if combined && anchor.is_none(){dirty|=snap.refresh();}
         if dirty{
-            let r=if mode==Mode::Free{outline(path).clip(desk).local(desk)}else{choose(pos,anchor).0.local(desk)};
+            if combined && anchor.is_none(){snap.update(frame,desk,windows,pos);}
+            let r=if combined {gesture.rect(pos,snap.highlighted(),desk).local(desk)}
+                else{choose(pos,anchor).0.local(desk)};
             let dc=back.dc;
             BitBlt(dc,0,0,desk.w,desk.h,dark.dc,0,0,SRCCOPY);
-            if mode==Mode::Free && path.len()>=2{
-                let pen=SelectObject(dc,GetStockObject(DC_PEN));
-                SetDCPenColor(dc,chrome::MINT);
-                let points:Vec<_>=path.iter().chain(path.first()).map(|(x,y)|POINT{x:x-desk.x,y:y-desk.y}).collect();
-                Polyline(dc,points.as_ptr(),points.len() as i32);
-                SelectObject(dc,pen);
-            }else if r.nonempty(){
+            if r.nonempty(){
                 BitBlt(dc,r.x,r.y,r.w,r.h,frame.dc,r.x,r.y,SRCCOPY);
                 let n=px(2);
                 let edge=chrome::MINT;
@@ -496,13 +580,19 @@ unsafe fn select(frame:&Surface,desk:Bounds,mode:Mode,windows:&[(HWND,Bounds)],p
                     fill(dc,x-px(3),y-px(3),px(6),px(6),0xffffff);
                 }}
             }
+            // A fixed marker on the preview only. Redrawing the moving reticle
+            // must not write into the source bitmap used for the final crop.
+            if let Some(c)=pointer {c.draw(dc,desk);}
             let hint=match (mode,r.nonempty()){
                 (Mode::Window,true) if record=>tr_format!("창 위치 선택   {} × {} px    ·    클릭 후 녹화 준비    ·    Esc 취소", "Window   {} × {} px   ·   Click to select   ·   Esc to cancel",r.w,r.h),
                 (_,false) if record && mode==Mode::Area=>tr("녹화할 곳을 드래그하세요    ·    Esc 취소", "Drag to select a recording area   ·   Esc to cancel").into(),
                 (Mode::Fixed(..),_)=>tr_format!("{} × {} px    ·    클릭하여 캡처    ·    Esc 취소", "{} × {} px   ·   Click to capture   ·   Esc to cancel",r.w,r.h),
-                (Mode::Unit,_)=>tr_format!("단위 영역   {} × {} px    ·    클릭하여 캡처    ·    Esc 취소", "Element   {} × {} px   ·   Click to capture   ·   Esc to cancel",r.w,r.h),
-                (Mode::Free,_)=>tr("마우스로 테두리를 그리고 놓으세요    ·    Esc 취소", "Draw an outline and release   ·   Esc to cancel").into(),
-                (Mode::Scroll,false)=>tr("세로로 움직이는 내용만 드래그 (고정 메뉴 제외)    ·    Esc 취소", "Select only scrolling content, not fixed menus   ·   Esc to cancel").into(),
+                (Mode::Area,true) if combined && !gesture.dragging=>{
+                    let more=if snap.has_choices(){tr("  ·  휠: 범위 변경","  ·  Wheel: resize")}else{""};
+                    tr_format!("{} × {} px  ·  클릭 또는 드래그{}  ·  Esc 취소", "{} × {} px  ·  Click or drag{}  ·  Esc to cancel",r.w,r.h,more)
+                }
+                (Mode::Area,false) if combined=>tr("강조된 곳 클릭 또는 직접 드래그  ·  Esc 취소","Click a highlighted item or drag  ·  Esc to cancel").into(),
+                (Mode::Scroll,false)=>tr("범위를 드래그한 뒤 위아래로 스크롤하세요  ·  Esc 취소", "Drag to select an area, then scroll up or down  ·  Esc to cancel").into(),
                 (Mode::Window,true)=>tr_format!("창 선택    {} × {} px     ·     클릭하여 캡처     ·     Esc 취소", "Window   {} × {} px   ·   Click to capture   ·   Esc to cancel",r.w,r.h),
                 (Mode::Window,false)=>tr("캡처할 창을 클릭하세요     ·     Esc 취소", "Click a window to capture it   ·   Esc to cancel").into(),
                 (_,false)=>tr("드래그해서 영역 지정     ·     Esc 취소", "Drag to select an area   ·   Esc to cancel").into(),
@@ -558,130 +648,97 @@ unsafe fn unit_bounds(mut hwnd:HWND,mut rect:Bounds,pt:(i32,i32))->Bounds{
     }
     rect
 }
-fn outline(path:&[(i32,i32)])->Bounds{
-    let Some(&(mut left,mut top))=path.first() else{return Bounds::default()};
-    let (mut right,mut bottom)=(left,top);
-    for &(x,y) in path{
-        left=left.min(x);top=top.min(y);right=right.max(x);bottom=bottom.max(y);
-    }
-    Bounds{x:left,y:top,w:right-left+1,h:bottom-top+1}
+#[path = "scroll.rs"]
+mod scroll;
+
+// Freeze the candidate on press, even if UIA finishes while the button
+// is down. Once the pointer crossed the threshold this is always a drag.
+#[derive(Default)]
+struct AreaGesture {
+    pressed:Option<(i32,i32)>,
+    outline:Bounds,
+    dragging:bool,
 }
-
-fn lasso(mut img:RgbaImage,r:Bounds,path:&[(i32,i32)])->Result<RgbaImage,String>{
-    let mut b=tiny_skia::PathBuilder::new();
-    let invalid=||tr("자유형 영역을 조금 더 넓게 그려 주세요.", "Draw a larger outline.").to_string();
-    for (i,&(x,y)) in path.iter().enumerate(){
-        let (x,y)=((x-r.x) as f32,(y-r.y) as f32);
-        if i==0{b.move_to(x,y);}else{b.line_to(x,y);}
+impl AreaGesture {
+    fn press(&mut self,point:(i32,i32),preview:Bounds) {
+        self.pressed=Some(point);
+        self.dragging=false;
+        self.outline=if preview.contains(point){preview}else{Bounds::default()};
     }
-    b.close();
-    let mut mask=tiny_skia::Mask::new(img.width(),img.height()).ok_or_else(invalid)?;
-    mask.fill_path(&b.finish().ok_or_else(invalid)?,tiny_skia::FillRule::EvenOdd,true,tiny_skia::Transform::identity());
-    if !mask.data().iter().any(|&x|x>0){return Err(invalid());}
-    for (p,&a) in img.pixels_mut().zip(mask.data()){
-        if a==0{p.0=[0;4];}else{p[3]=a;}
-    }
-    Ok(img)
-}
-
-// Only explicit "추가" clicks read another page. No injected scroll, hooks or background polling of pixels.
-unsafe fn scroll_capture(area:Bounds, mut img:RgbaImage)->CaptureResult{
-    if area.h<48 || area.w<16{return Err(tr("스크롤 영역을 더 넓게 지정해 주세요.", "Select a larger scrolling area.").into())}
-    let midpoint=POINT{x:area.x+area.w/2,y:area.y+area.h/2};
-    let _=DwmFlush();
-    let target=GetAncestor(WindowFromPoint(midpoint),GA_ROOT);
-    if target.is_null(){return Err(tr("스크롤할 창을 찾지 못했어요.", "No window found to scroll.").into());}
-    let mut info:MONITORINFO=zeroed();
-    info.cbSize=size_of::<MONITORINFO>() as _;
-    GetMonitorInfoW(MonitorFromPoint(midpoint,MONITOR_DEFAULTTONEAREST),&mut info);
-    let screen=info.rcWork;
-    let scale=GetDpiForWindow(target).max(96) as f32/96.;
-    let px=|v:i32|(v as f32*scale) as i32;
-    let (width,height)=(px(530).min(screen.right-screen.left),px(84));
-    let x=(midpoint.x-width/2).clamp(screen.left,(screen.right-width).max(screen.left));
-    let y=if area.y-height-5>=screen.top{area.y-height-5}else{(area.y+area.h+5).min(screen.bottom-height)};
-    // The scroll toolbar has real buttons, not a selection reticle.
-    let class=wide("ClickForKeeps.Local.ScrollBar");
-    let module=GetModuleHandleW(null());
-    RegisterClassW(&WNDCLASSW{lpfnWndProc:Some(DefWindowProcW),hInstance:module,
-        hCursor:LoadCursorW(null_mut(),IDC_ARROW),lpszClassName:class.as_ptr(),..zeroed()});
-    let hwnd=CreateWindowExW(WS_EX_TOPMOST|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,class.as_ptr(),
-        wide(&tr_format!("{} · 스크롤 이어붙이기", "{} · Scrolling capture",crate::brand::NAME)).as_ptr(),WS_POPUP,x,y,width,height,null_mut(),null_mut(),module,null());
-    if hwnd.is_null(){return Err(tr("스크롤 도구를 열지 못했어요.", "Could not open scrolling capture.").into());}
-
-    let font=CreateFontW(-px(15),0,0,0,600,0,0,0,1,0,0,5,0,wide("NanumGothic").as_ptr());
-    let _bar=Overlay{hwnd,font};
-    let paint=|n:usize,text:&str|{
-        let dc=GetDC(hwnd);
-        if dc.is_null(){return}
-        fill(dc,0,0,width,height,chrome::BAR);
-        SetBkMode(dc,TRANSPARENT as i32);
-        SetTextColor(dc,0xffffff);
-        let old=SelectObject(dc,font);
-        let write=|left:i32,top:i32,s:&str|{let line=wide(s);TextOutW(dc,left,top,line.as_ptr(),(line.len()-1) as i32);};
-        write(px(13),px(9),&tr_format!("{}장  ·  {}", "Count: {}  ·  {}",n,text));
-        for (i,name) in [tr("다음 장 추가", "Add next"),tr("완료", "Done"),tr("취소 (Esc)", "Cancel (Esc)")].into_iter().enumerate(){
-            let start=width*i as i32/3;
-            fill(dc,start+px(4),px(40),width/3-px(8),px(39),[chrome::PRIMARY,chrome::BUTTON,chrome::BUTTON][i]);
-            write(start+px(15),px(49),name);
+    fn motion(&mut self,point:(i32,i32),threshold:i32) {
+        if let Some(start)=self.pressed {
+            self.dragging|=(point.0-start.0).abs().max((point.1-start.1).abs())>=threshold;
         }
-        SelectObject(dc,old);ReleaseDC(hwnd,dc);
+    }
+    fn rect(&self,pt:(i32,i32),preview:Bounds,desk:Bounds)->Bounds {
+        match self.pressed {
+            Some(start) if self.dragging=>Bounds::between(start,pt).clip(desk),
+            Some(_)=>self.outline,
+            None=>preview,
+        }
+    }
+}
+
+#[test]
+fn click_or_drag_in_the_same_frozen_picker(){
+    let desk=Bounds{x:-180,y:45,w:810,h:430};
+    let card=Bounds{x:-100,y:110,w:210,h:120};
+    let mut g=AreaGesture::default();
+    let mut pt=(-55,155);
+    let f=unsafe{
+        let f=Surface::new(desk.w,desk.h).unwrap();
+        fill(f.dc,0,0,810,430,0xffffff);
+        fill(f.dc,80,65,210,120,0x00be892c);
+        GdiFlush();
+        f
     };
-    let mut n=1;
-    let mut status=tr("휠로 반 화면씩 내려서 추가하세요. 끝나면 완료", "Scroll half a page, then click Add next or Done.").to_string();
-    ShowWindow(hwnd,SW_SHOWNOACTIVATE);
-    paint(n,&status);
-    let mut clicked=None;
-    loop{
-        let mut msg:MSG=zeroed();
-        while PeekMessageW(&mut msg,null_mut(),0,0,PM_REMOVE)!=0{
-            match msg.message{
-                WM_QUIT|WM_CLOSE|WM_RBUTTONDOWN=>return Ok(None),
-                WM_PAINT=>{ValidateRect(hwnd,null());paint(n,&status);}
+    let mut s=snap::Snap::default();
+    unsafe{s.update(&f,desk,&[(null_mut(),desk)],pt);}
+    assert_eq!(s.highlighted(),card);
+    g.press(pt,s.highlighted());
+    g.motion((-53,157),4);
+    let auto=g.rect((-53,157),Bounds::default(),desk);
+    assert_eq!(auto,card);
+    let result=unsafe{f.photo(desk,auto,None)};
+    assert_eq!(result.dimensions(),(210,120));
+    assert!(result.pixels().all(|p|p.0==[44,137,190,255]));
+    pt=(287,352);
+    g.motion(pt,4);
+    let manual=g.rect(pt,card,desk);
+    assert_eq!(unsafe{f.photo(desk,manual,None)}.dimensions(),(342,197));
+    g.motion((-54,156),4);
+    assert_ne!(g.rect((-54,156),card,desk),card);
+    g.press(pt,card);
+    assert!(!g.rect(pt,card,desk).nonempty());
+}
 
-                WM_LBUTTONDOWN|WM_LBUTTONUP=>{
-                    let col=(msg.pt.x-x)*3/width;
-                    let hit=if msg.pt.y-y>=px(40)&&msg.pt.y-y<px(79){Some(col)}else{None};
-                    if msg.message==WM_LBUTTONDOWN{clicked=hit;continue;}
-                    if clicked.take()!=hit{continue;}
-                    match hit{
-                        Some(2)=>return Ok(None),
-                        Some(1)=>return Ok(Some(img)),
-                        Some(0)=>{
-                            ShowWindow(hwnd,SW_HIDE);
-                            thread::sleep(Duration::from_millis(120));let _=DwmFlush();
-                            if GetAncestor(WindowFromPoint(midpoint),GA_ROOT)!=target || IsWindowVisible(target)==0{
-                                status=tr("처음 선택한 창을 원래 위치로 가져오세요.", "Move the original window back into place.").into();
-                            }else{
-                                let next=Surface::grab(area)?.image(area.local(area));
-                                match crate::stitch::append(&img,&next){
-                                    Ok(joined)=>{img=joined;n+=1;status=tr_format!("{} × {} px  ·  더 내려서 추가하거나 완료", "{} × {} px  ·  Scroll and add more or click Done",img.width(),img.height());}
-                                    Err(e)=>{status=e.chars().take(32).collect();}
-                                }
-                            }
-                            ShowWindow(hwnd,SW_SHOWNOACTIVATE);
-                            paint(n,&status);
-                        }
-                        _=>{}
-                    }
-                }
-                _=>{TranslateMessage(&msg);DispatchMessageW(&msg);}
-            }
-        }
-        if IsWindow(hwnd)==0 || GetAsyncKeyState(VK_ESCAPE as i32)<0{return Ok(None)}
-        MsgWaitForMultipleObjectsEx(0,null(),65,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+#[test]
+fn photo_pointer_uses_saved_point_not_picker_and_respects_crop(){
+    unsafe{
+        let screen=Bounds{x:-230,y:80,w:228,h:140};
+        let area=Bounds{x:-152,y:107,w:70,h:80};
+        let frame=Surface::new(screen.w,screen.h).unwrap();
+        fill(frame.dc,0,0,screen.w,screen.h,0x00bb7744);
+        GdiFlush();
+        let icon=StillCursor::copy(LoadCursorW(null_mut(),IDC_ARROW),(-153,112));
+        let mut pointer=PhotoPointer::Frozen(icon).resolve().unwrap();
+        let clean=frame.photo(screen,area,None);
+        assert_eq!(frame.photo(screen,area,Some(&pointer)),clean);
+        pointer.point=(-140,119);
+        let drawn=frame.photo(screen,area,Some(&pointer));
+        assert_ne!(drawn,clean);
+        assert_eq!(drawn.get_pixel(0,0),clean.get_pixel(0,0));
+        assert!(drawn.enumerate_pixels().any(|(x,y,p)|x<32 && y<32 && p!=clean.get_pixel(x,y)));
+        assert!(PhotoPointer::start(false,true).resolve().is_none());
+        assert!(PhotoPointer::start(false,false).resolve().is_none());
+        assert!(matches!(PhotoPointer::start(true,false),PhotoPointer::AtCapture));
     }
 }
 #[test]
-fn fixed_and_freehand(){
+fn fixed_size_stays_inside_desktop(){
     let desk=Bounds{x:-100,y:-100,w:200,h:200};
     assert_eq!(fixed(desk,(-99,95),70,30),Bounds{x:-100,y:70,w:70,h:30});
-    let pts=[(-50,-80),(-10,-80),(-50,-40)];
-    let r=outline(&pts);
-    let img=RgbaImage::from_pixel(41,41,image::Rgba([255,33,11,255]));
-    let masked=lasso(img,r,&pts).unwrap();
-    assert_eq!(masked.get_pixel(6,6).0,[255,33,11,255]);
-    assert_eq!(masked.get_pixel(36,36).0,[0,0,0,0]);
+    assert_eq!(fixed(desk,(85,-97),70,30),Bounds{x:30,y:-100,w:70,h:30});
 }
 #[test]
 fn crop_and_convert_bgr() {

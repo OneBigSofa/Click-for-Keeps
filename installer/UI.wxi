@@ -34,6 +34,7 @@
         <Control Id="Byline" Type="Text" X="20" Y="218" Width="184" Height="16" Text="Eun-gyeol   /   Team One Big Sofa" />
         <Control Id="Rule" Type="Line" X="0" Y="202" Width="370" Height="1" />
       </Dialog>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchKeeps" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = "1" AND NOT Installed AND NOT REMOVE AND NOT REBOOTREQUIRED</Publish>
       <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
       <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>

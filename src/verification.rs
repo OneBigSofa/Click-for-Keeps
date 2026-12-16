@@ -107,6 +107,124 @@ fn minimize_and_resume_to_newest_capture(){
     res.close_test_window();
 }
 
+fn long_editor() -> (Studio, Context) {
+    let ctx=Context::default();
+    crate::art::setup(&ctx);
+    let mut app=Studio::init(0);
+    let input=RawInput {screen_rect: Some(box_at(0.,0.,900.,592.)),..Default::default()};
+    let _=ctx.run(input, |ctx|app.add(ctx,sample(600,2000),Some(Mode::Scroll)));
+    tick(&mut app,&ctx,vec![Event::PointerMoved(pos2(450.,300.))]);
+    (app,ctx)
+}
+
+fn drag_button(app:&mut Studio,ctx:&Context,button:PointerButton,from:Pos2,to:Pos2){
+    let event=|pos,pressed| Event::PointerButton {pos,button,pressed,modifiers:Modifiers::default()};
+    tick(app,ctx,vec![Event::PointerMoved(from),event(from,true)]);
+    tick(app,ctx,vec![Event::PointerMoved(to)]);
+    tick(app,ctx,vec![event(to,false)]);
+}
+
+#[test]
+fn long_capture_starts_at_top_and_scrollbar_reaches_last_pixel() {
+    let (mut app,ctx)=long_editor();
+    // The 900 x 592 window has an 832 x 311 image viewport at (34,205).
+    let top=(2000.-311.)/2.;
+    assert_eq!(app.zoom,Some(1.));
+    assert_eq!(app.pan,vec2(0.,top));
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(873.,220.),pos2(873.,546.));
+    assert_eq!(app.pan,vec2(0.,-top));
+    assert!(app.docs[0].marks.is_empty());
+    click(&mut app,&ctx,pos2(330.,515.));
+    assert_eq!(app.docs[0].marks[0].points[0],pos2(180.,1999.));
+    let saved=app.docs[0].rendered();
+    assert_eq!(saved.dimensions(),(600,2000));
+    assert_eq!(saved.get_pixel(180,1999).0,COLORS[0].to_array());
+    assert_eq!(saved.get_pixel(0,0),app.docs[0].base.get_pixel(0,0));
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(873.,500.),pos2(873.,180.));
+    assert_eq!(app.pan,vec2(0.,top));
+    click(&mut app,&ctx,pos2(758.,560.)); // Fit
+    assert!(app.zoom.is_none());
+    assert_eq!(app.pan,Vec2::ZERO);
+}
+
+#[test]
+fn middle_drag_keeps_the_drawing_tool_and_does_not_zoom_or_draw() {
+    let (mut app,ctx)=long_editor();
+    app.tool=Tool::Arrow;
+    let before=app.pan;
+    drag_button(&mut app,&ctx,PointerButton::Middle,pos2(450.,410.),pos2(490.,290.));
+    assert_eq!(app.pan,before+vec2(40.,-120.));
+    assert_eq!(app.tool,Tool::Arrow);
+    assert!(app.docs[0].marks.is_empty());
+    assert!(app.dragging.is_none());
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(490.,290.),pos2(540.,320.));
+    assert_eq!(app.docs[0].marks[0].points,vec![pos2(300.,205.),pos2(350.,235.)]);
+    wheel(&mut app,&ctx,MouseWheelUnit::Line,1.);
+    assert_eq!(app.zoom,Some(1.2));
+}
+
+#[test]
+fn editor_two_scrollbars_are_independent_and_clamp_after_resize(){
+    let (mut app,ctx)=long_editor();
+    let origin=pos2(450.,360.5);
+    tick(&mut app,&ctx,vec![Event::PointerMoved(origin)]);
+    wheel(&mut app,&ctx,MouseWheelUnit::Line,3.);
+    let scaled=app.docs[0].size()*app.zoom.unwrap();
+    let extra=(scaled.x-832.)/2.;
+    assert!(extra>0.);
+    let y=app.pan.y;
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(450.,523.),pos2(890.,522.));
+    assert!((app.pan.x+extra).abs()<0.001);
+    assert_eq!(app.pan.y,y);
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(740.,523.),pos2(10.,524.));
+    assert!((app.pan.x-extra).abs()<0.001);
+    assert!(app.docs[0].marks.is_empty());
+    let input=RawInput{screen_rect:Some(box_at(0.,0.,1420.,740.)),..Default::default()};
+    let _=ctx.run(input,|ctx|app.draw(ctx,false));
+    assert_eq!(app.pan.x,0.);
+    assert!((y-app.pan.y-74.).abs()<0.001);
+}
+
+#[test]
+fn panning_survives_leaving_the_canvas_but_stops_on_release() {
+    let (mut app,ctx)=long_editor();
+    let start=app.pan;
+    drag_button(&mut app,&ctx,PointerButton::Middle,pos2(420.,460.),pos2(420.,128.));
+    tick(&mut app,&ctx,vec![Event::PointerMoved(pos2(465.,340.))]);
+    assert_eq!(app.pan,start-vec2(0.,332.));
+    assert!(!app.navigation.busy());
+    assert!(app.docs[0].marks.is_empty());
+    app.tool=Tool::Pan;
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(465.,340.),pos2(465.,396.));
+    assert_eq!(app.pan,start-vec2(0.,276.));
+    app.open(&ctx,0);
+    tick(&mut app,&ctx,vec![]);
+    assert_eq!(app.pan,start);
+}
+
+#[test]
+fn oversize_capture_scrolls_in_full_resolution_with_annotations() {
+    let (mut app,ctx)=long_editor();
+    app.add(&ctx,sample(120,24000),Some(Mode::Scroll));
+    tick(&mut app,&ctx,vec![]);
+    let first=app.view.as_ref().unwrap();
+    assert_eq!(first.rows.start,0);
+    assert_eq!(first.texture.size()[0],120);
+    assert!(first.rows.end<24000);
+    drag_button(&mut app,&ctx,PointerButton::Primary,pos2(873.,210.),pos2(873.,545.));
+    click(&mut app,&ctx,pos2(450.,510.));
+    let last=app.view.as_ref().unwrap();
+    assert_eq!(last.rows.end,24000);
+    assert_eq!(last.texture.size()[0],120);
+    let doc=&app.docs[0];
+    let band=doc.preview_rows(last.rows.clone());
+    let saved=doc.rendered();
+    assert_eq!(saved.get_pixel(60,23994).0,COLORS[0].to_array());
+    assert_eq!(band.as_raw(),&saved.as_raw()[(last.rows.start*120*4) as usize..]);
+    click(&mut app,&ctx,pos2(758.,560.));
+    assert_eq!(app.view.as_ref().unwrap().rows,0..24000);
+}
+
 fn wheel_editor() -> (Studio, Context) {
     let ctx = Context::default();
     crate::art::setup(&ctx);
@@ -545,7 +663,7 @@ fn editor_and_recent_capture_keep_the_source_colors(){
     let (mut app,ctx)=wheel_editor();
     for home in [false,true] {
         if home { app.home(&ctx); }
-        let id=if home { app.docs[0].thumb.id() } else { app.view.as_ref().unwrap().id() };
+        let id=if home { app.docs[0].thumb.id() } else { app.view.as_ref().unwrap().texture.id() };
         let input=RawInput{screen_rect:Some(box_at(0.,0.,900.,592.)),..Default::default()};
         let out=ctx.run(input,|ctx|app.draw(ctx,false));
         let mut found=false;
@@ -609,6 +727,27 @@ fn launcher_recording_buttons_and_spacing(){
         assert!(at("새 캡처").y<at("새 녹화").y && at("새 녹화").y<at("최근 캡처").y);
         assert!(!text.iter().any(|(s,_)|*s=="화면 녹화" || *s=="녹화 제어"));
         assert!(at("녹화 설정").y>at("설정").y);
+        for (name,want) in [("사진 저장 폴더",Action::Folder(Kind::Photo,FolderAction::Open)),("캡처 설정",Action::Popup(Popup::CaptureSettings))]{
+            let pos=at(name);
+            assert_eq!(pos.y,at("새 캡처").y);
+            app.action=Action::None;
+            run(&mut app,vec![Event::PointerMoved(pos),down(pos,true)]);
+            run(&mut app,vec![down(pos,false)]);
+            assert!(app.action==want,"wrong action: {name}");
+        }
+        let mut prev=0.;
+        for (title,mode) in [("영역 지정",Mode::Area),("창 선택",Mode::Window),("크기 지정",Mode::Fixed(0,0)),
+                            ("스크롤 캡처",Mode::Scroll),("전체 화면",Mode::Full)]{
+            let pos=at(title);
+            assert_eq!(pos.y,at("영역 지정").y);
+            assert!(pos.x>prev);
+            prev=pos.x;
+            app.action=Action::None;
+            run(&mut app,vec![Event::PointerMoved(pos),down(pos,true)]);
+            run(&mut app,vec![down(pos,false)]);
+            let want=if matches!(mode,Mode::Fixed(..)){Action::Popup(Popup::Fixed)}else{Action::Capture(mode)};
+            assert!(app.action==want,"wrong action: {title}");
+        }
         for (name,mode) in [("영역 녹화",Mode::Area),("창 녹화",Mode::Window),("전체 화면 녹화",Mode::Full)]{
             let pos=at(name);
             app.action=Action::None;
@@ -689,7 +828,11 @@ fn layout_in_both_languages(){
                     }
                 }
                 assert!(labels.iter().any(|(s,_)|*s==crate::brand::PROJECT));
-                assert!(!labels.iter().any(|(s,_)|*s=="캡처 설정" || *s=="Capture setup"));
+                if page.is_none(){
+                    for name in [tr("사진 저장 폴더","Screenshots"),tr("캡처 설정","Capture settings")]{
+                        assert!(labels.iter().any(|(s,_)|*s==name),"missing {name}");
+                    }
+                }
                 let has=|name:&str|labels.iter().any(|(s,_)|*s==name);
                 assert!(!has(tr("사진 자동 저장 설정","Screenshot auto-save")));
                 assert_eq!(has(tr("사진 저장 폴더 (Ctrl + S)","Screenshot folder (Ctrl + S)")),page==Some(Popup::CaptureSettings));
@@ -704,6 +847,9 @@ fn layout_in_both_languages(){
                     }
                 }
                 if page==Some(Popup::CaptureSettings){
+                    for want in [tr("마우스 커서","Mouse cursor"),tr("포함","Include"),tr("제외","Exclude"),tr("캡처 타이머","Capture timer")]{
+                        assert!(has(want),"missing {want}");
+                    }
                     for want in [tr("사진 / Click for Keeps","Pictures / Click for Keeps"),tr("저장할 때마다 묻기","Ask each time"),tr("크기 지정 기본값","Default size"),tr("클립보드만","Clipboard only"),tr("복사 + PNG","Copy + PNG"),tr("PNG만","PNG only"),tr("편집기만","Editor only")]{
                         assert!(labels.iter().any(|(s,_)|*s==want),"missing {want}");
                     }

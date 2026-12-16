@@ -1,6 +1,6 @@
 [package]
 name = "hancut"
-version = "1.4.8"
+version = "1.4.13"
 authors = ["Eun-gyeol"]
 license = "GPL-3.0-only"
 description = "Click for Keeps · Screen Capture & Recording for Windows"
@@ -20,7 +20,7 @@ tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
     "Win32_Media_MediaFoundation", "Win32_Media_Audio", "Win32_System_Com",
-    "Win32_UI_Shell", "Win32_Storage_FileSystem",
+    "Win32_UI_Shell", "Win32_Storage_FileSystem", "Win32_UI_Accessibility",
 ] }
 # Avoid the newer raw-dylib imports on the GNU toolchain.
 webbrowser = "=1.0.3"

@@ -1,4 +1,4 @@
-Click for Keeps  |  Windows용 화면 캡처 및 녹화  ·  1.4.8  ·  2026-12-15
+Click for Keeps  |  Windows용 화면 캡처 및 녹화  ·  1.4.13  ·  2026-12-16
 Screen Capture & Recording
 Capture the smile. Record the laugh.
 Developed by Eun-gyeol
@@ -16,7 +16,25 @@ English · Quick start
   Choose the manual screenshot folder (Ctrl + S) under Capture and the video folder under Recording.
   Capture → Default size applies only to Fixed size, not to saved image dimensions.
   Ctrl + S or Save PNG saves a new image in your chosen folder. Without one, you choose a file each time.
-  Ctrl + Shift + C selects an area for capture. Press Esc to cancel.
+  Ctrl + Shift + C: click a highlighted item, or drag any rectangle. Esc cancels.
+  Use the wheel to cycle through nested choices when offered. Ctrl + Shift + D is an alternate shortcut.
+  F1 → Capture → Mouse cursor: Exclude (default) or Include. Recording has its own pointer setting.
+  A shortcut freezes the original pointer as you press it. Select an area containing that position.
+  The selection crosshair is never part of the image. Scroll capture includes the pointer once at most.
+  Capture timer: choose 3, 5 or 10 seconds, click Select area, then open a menu or hover over a button.
+  The screen freezes when the timer ends. Shortcuts always skip the timer. Choose None to turn it off.
+  Ctrl + Shift + S: drag to select an area. Scroll up or down, then click Done.
+  Start anywhere on the page. With enough overlap, revisiting the same lines doesn't add them twice.
+  Auto scroll goes down only. Switch back with Manual. Esc discards the capture.
+  Fixed menus can stay in the selection. If two screens don't align, they may overlap or skip content.
+  Click Done once to open the result in the editor. If scrolling can't start, you still get the first image.
+  Long scrolling captures open at the top. Drag the right or bottom scrollbar to see more.
+  Hold down the mouse wheel and drag to move the image without switching tools.
+  Turn the wheel to zoom. Click Fit to see the entire picture. Saving and copying include the whole image.
+  If another window is in the way, move it away to resume or click Done to finish.
+  On the home screen, Capture settings opens the Capture tab. Screenshots opens the auto-save folder
+  if auto-save is on. Otherwise it opens your manual save folder, the folder used for your last save
+  in this session, or Pictures if you haven't saved yet.
   Ctrl + Shift + R opens the recording area picker. For all displays, choose Record full screen instead.
   Before recording an area or window, drag the size tag (e.g. 800 × 600) to move the frame.
   Drag a corner or edge to resize. If there is no room above, look below or inside the frame.
@@ -46,12 +64,22 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
   ×는 기본적으로 알림 영역으로 숨깁니다. 시계 옆 민트색 C 모양 아이콘을 클릭하거나 Click for Keeps를 다시 열면 창이 나타납니다.
   완전히 끄려면 알림 영역 아이콘을 오른쪽 클릭 → Click for Keeps 종료 또는 설정 → 앱 종료.
   기존 캡처·녹화 설정과 단축키는 그대로 불러옵니다. 개발자와 버전은 설정 왼쪽 아래에서 확인하세요.
+  첫 화면의 ‘캡처 설정’을 누르면 설정의 ‘캡처’ 탭이 바로 열립니다.
+  ‘사진 저장 폴더’를 누르면 자동 저장을 켰을 때는 자동 저장 폴더가, 껐을 때는 직접 저장할 폴더가 열립니다.
+  저장할 때마다 위치를 고르는 경우에는 이번에 앱을 연 뒤 마지막으로 저장한 폴더가 열립니다.
+  아직 저장한 적이 없다면 Windows의 사진 폴더가 열립니다.
 
 설정 · F1
   일반 → 표시 언어: 시스템 설정 따르기(기본값), 한국어, English 중 선택하세요.
   시스템 설정 따르기는 실행할 때마다 Windows 표시 언어를 확인합니다. 한국어가 아니면 영어로 열립니다.
   업데이트해도 기존에 저장한 언어를 우선합니다. 일반에서는 ×로 닫을 때의 동작도 지정합니다.
-  캡처: 캡처 직후 동작, 지연 시간, 크기 지정 기본값을 바꿉니다. 단축키 캡처에는 지연이 없습니다.
+  캡처 → 마우스 커서: 제외(기본) 또는 포함을 고릅니다. 녹화의 포인터 설정과 따로 기억합니다.
+    단축키를 누를 때의 커서 모양과 위치가 기준입니다. 그 자리를 포함하도록 영역을 선택하세요.
+    영역 선택용 십자선은 찍히지 않습니다. 스크롤 캡처에는 첫 화면의 커서만 한 번 담깁니다.
+  캡처 → 캡처 타이머: 없음(기본), 3초, 5초, 10초 중 고릅니다. 단축키 캡처는 타이머를 건너뜁니다.
+    예: 5초를 고르고 ‘영역 지정’ 버튼을 누른 뒤 원하는 메뉴를 펼치세요. 5초 후 화면이 멈추면 영역을 그리세요.
+    버튼으로 시작하면 타이머가 끝나 화면을 담을 때의 커서가 기준입니다.
+  캡처 → 크기 지정 기본값
     ‘크기 지정 기본값’은 ‘크기 지정’ 캡처에만 쓰는 선택 영역의 크기입니다. 저장할 때 사진 크기를 바꾸지 않습니다.
   캡처 → 사진 자동 저장 폴더: 캡처 직후 원본 PNG를 저장할 위치입니다. 기본값은 사진 / Click for Keeps입니다.
     폴더를 고르는 것만으로는 자동 저장이 켜지지 않습니다. ‘복사 + PNG’ 또는 ‘PNG만’을 선택하세요.
@@ -104,12 +132,12 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
   녹화 중에는 아래의 사진 캡처 단축키도 쓸 수 있습니다. 촬영 범위에 있는 다른 앱과 알림에 주의하세요.
 
 사진 캡처 전역 단축키 · 기본값
-  Ctrl + Shift + C   영역 지정: 드래그해서 사각형 영역 선택
+  Ctrl + Shift + C   영역 지정: 표시된 테두리 안을 클릭하거나 직접 사각형을 드래그
   Ctrl + Shift + W   창 선택: 창 위에 마우스를 올려 테두리를 확인하고 클릭
   Ctrl + Shift + A   전체 화면: 모든 모니터를 한 장에 캡처
-  Ctrl + Shift + D   단위 영역: 창 안에서 원하는 요소를 클릭
+  Ctrl + Shift + D   영역 지정 보조 키 (이전 단위 영역 키)
   Ctrl + Shift + F   크기 지정: 가로·세로 입력 후 ‘위치 선택’
-  Ctrl + Shift + S   스크롤: 영역 선택 후 직접 스크롤하며 다음 장 추가
+  Ctrl + Shift + S   스크롤 캡처: 범위를 드래그한 뒤 위아래로 스크롤하고 ‘완료’를 누릅니다.
   Esc 또는 오른쪽 클릭으로 선택 취소. 숫자 1, 2, 3만으로는 시작되지 않습니다.
   Print Screen은 Click for Keeps가 사용하지 않습니다.
   다른 프로그램의 동일한 조합보다 Click for Keeps 전역 키가 우선할 수 있습니다.
@@ -125,17 +153,23 @@ F1 → 일반 → 저작권 및 라이선스에서 외부 구성요소의 고지
   전역 단축키는 지연 설정과 무관하게 즉시 시작합니다.
 
 추가 방식
-  자유형     왼쪽 버튼을 누른 채 테두리를 그립니다. 바깥쪽은 PNG 저장 시 투명, 클립보드에서는 흰색입니다.
-  단위 영역  Windows에서 구분할 수 있는 창 안의 작은 영역을 선택합니다. 앱에 따라 창 전체가 잡힐 수 있습니다.
+  영역 지정  마우스를 올리면 자동으로 찾은 영역에 테두리가 나타납니다. 여러 범위가 겹치면 휠로 바꿀 수 있습니다.
+             버튼이나 웹페이지 구조에 따라 영역을 못 찾을 수도 있습니다. 언제든 드래그로 직접 지정하세요.
   크기 지정  가로와 세로를 픽셀 단위로 정하고 ‘위치 선택’을 누른 뒤 원하는 위치를 클릭합니다.
-  스크롤     고정된 제목·메뉴·스크롤바는 빼고 움직이는 부분만 네모로 정합니다.
-             마우스 휠로 반 화면씩 내려 ‘다음 장 추가’를 누르고 마지막에 ‘완료’를 누릅니다.
-             움직이는 광고·애니메이션·반복 무늬가 있거나 좌우 위치가 바뀌면 연결이 어려울 수 있습니다.
-             너무 많이 내렸을 때는 위로 조금 되돌려 다시 추가합니다. 자동으로 스크롤하지 않습니다.
-             완료 전 Esc는 취소입니다. 최대 6천만 화소까지 합칠 수 있습니다.
+  스크롤 캡처  한 창 안에서 캡처할 범위를 드래그하고 위아래로 스크롤하세요. 다 찍었으면 ‘완료’를 누르세요.
+              중간에서 시작해도 됩니다. 화면이 정확히 맞으면 이미 찍은 부분은 한 번만 들어갑니다.
+              ‘자동 스크롤’은 아래로만 움직입니다. 위로 돌아가려면 ‘직접 스크롤’을 누르세요.
+              고정 메뉴를 포함해도 됩니다. 두 화면이 맞지 않으면 한 화면 전체를 아래에 붙이므로 내용이 겹치거나 빠질 수 있습니다.
+              다른 창이 가리면 잠시 멈춥니다. 가린 창을 치우면 계속 캡처할 수 있습니다.
+              ‘완료’를 한 번 누르면 편집기에 사진이 열립니다. 스크롤을 시작할 수 없을 때도 첫 화면은 남습니다.
+              사진을 버리려면 ‘취소’를 누르거나 Esc 키를 누르세요.
+              최대 6천만 화소·250단계이며, 자동 스크롤은 90초 후 직접 스크롤로 전환됩니다.
 
 편집 및 보관
   P 펜, R 사각형, A 화살표, H 이동 / 마우스 휠 확대·축소 / Ctrl + Z 취소, Ctrl + Y 다시 실행
+  긴 스크롤 캡처는 맨 위부터 열립니다. 사진이 창보다 크면 오른쪽이나 아래쪽에 스크롤바가 나타납니다.
+  휠을 누른 채 마우스를 움직이면 도구를 바꾸지 않고 사진을 옮겨 볼 수 있습니다.
+  스크롤바로 어디를 보고 있든 저장하거나 복사할 때는 사진 전체가 들어갑니다.
   마우스를 캡처 위에 두고 휠을 위로 한 칸 돌리면 1.2배, 아래로 한 칸 돌리면 1.2로 나눕니다.
   예: 100% → 120% → 100%. 배율 표시의 ‘맞춤’을 누르면 화면에 맞는 크기로 돌아갑니다.
   Ctrl + O PNG 열기 / Ctrl + C 편집 결과 복사 / Ctrl + S PNG 저장

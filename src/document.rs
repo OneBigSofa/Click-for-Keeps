@@ -6,14 +6,23 @@ use tiny_skia::{LineCap,LineJoin,Paint,PathBuilder,PixmapMut,Transform};
 use crate::art::Icon;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode { Area, Window, Full, Unit, Fixed(i32,i32), Free, Scroll }
+pub enum Mode { Area, Window, Full, Unit, Fixed(i32,i32), Scroll }
 impl Mode {
     pub const MODES:[Self;3]=[Self::Area,Self::Window,Self::Full];
+    pub const CAPTURE_ROW:[Self;5]=[Self::Area,Self::Window,Self::Fixed(0,0),Self::Scroll,Self::Full];
     pub fn title(self)->&'static str {match self{
-        Self::Area=>tr("영역 지정", "Select area"), Self::Window=>tr("창 선택", "Window"), Self::Full=>tr("전체 화면", "Full screen"),
-        Self::Unit=>tr("단위 영역", "Element"), Self::Fixed(..)=>tr("크기 지정", "Fixed size"),Self::Free=>tr("자유형", "Freehand"),Self::Scroll=>tr("스크롤", "Scrolling")
+        Self::Area|Self::Unit=>tr("영역 지정", "Select area"), Self::Window=>tr("창 선택", "Window"), Self::Full=>tr("전체 화면", "Full screen"),
+        Self::Fixed(..)=>tr("크기 지정", "Fixed size"),Self::Scroll=>tr("스크롤 캡처", "Scroll capture")
     }}
-    pub fn icon(self)->Icon {match self{ Self::Area|Self::Free=>Icon::Area,Self::Window|Self::Unit=>Icon::Window,_=>Icon::Full }}
+    pub fn icon(self)->Icon {match self{ Self::Area|Self::Unit=>Icon::Area,Self::Window=>Icon::Window,
+        Self::Fixed(..)=>Icon::Fixed,Self::Scroll=>Icon::Scroll,Self::Full=>Icon::Full }}
+    pub fn hint(self)->&'static str {match self{
+        Self::Area|Self::Unit=>tr("원하는 범위를 사각형으로 드래그하거나, 테두리가 나타난 곳을 클릭하세요.", "Drag a rectangle or click a highlighted item."),
+        Self::Window=>tr("캡처할 창을 클릭하세요.", "Click a window to capture it."),
+        Self::Fixed(..)=>tr("가로와 세로 크기를 정한 뒤 캡처할 위치를 클릭하세요.", "Set the width and height, then click where you want to capture."),
+        Self::Scroll=>tr("캡처할 범위를 드래그한 뒤 위아래로 스크롤하세요. 다 찍었으면 ‘완료’를 누르세요.", "Drag to select an area, scroll up or down, then click Done."),
+        Self::Full=>tr("연결된 모든 모니터를 한 장에 담습니다.", "Capture all displays in one image."),
+    }}
 }
 #[derive(Clone,Copy,PartialEq,Eq,Debug)]
 pub enum Tool {Pen,Rectangle,Arrow,Pan}
@@ -55,7 +64,7 @@ impl Mark {
         if pts.len()==1 {p.circle_filled(pts[0],w*0.5,self.color);}
         else{p.add(Shape::line(pts,(w,self.color)));}
     }
-    fn paint(&self,canvas:&mut PixmapMut<'_>){
+    fn paint(&self,canvas:&mut PixmapMut<'_>,transform:Transform){
         if !self.valid(){return;}
         let mut brush=Paint::default();
         brush.anti_alias=true;
@@ -67,7 +76,7 @@ impl Mark {
         for pt in points.iter().skip(1){pb.line_to(pt.x,pt.y);}
         if self.tool==Tool::Rectangle {pb.close();}
         let pen=tiny_skia::Stroke{width:self.width,line_cap:LineCap::Round,line_join:LineJoin::Round,..Default::default()};
-        if let Some(path)=pb.finish(){canvas.stroke_path(&path,&brush,&pen,Transform::identity(),None);}
+        if let Some(path)=pb.finish(){canvas.stroke_path(&path,&brush,&pen,transform,None);}
     }
 }
 pub struct Document {
@@ -89,6 +98,9 @@ impl Document {
         self.mode.map_or_else(||tr("PNG 이미지","PNG image"),Mode::title)
     }
     pub fn size(&self)->Vec2 {vec2(self.base.width() as f32,self.base.height() as f32)}
+    pub fn starts_at_top(&self)->bool {
+        self.mode==Some(Mode::Scroll) || (self.mode.is_none() && self.size().y>=2.*self.size().x)
+    }
     pub fn undo(&mut self,forward:bool)->bool{
         let (src,dst)=if forward {(&mut self.redo,&mut self.marks)}else{(&mut self.marks,&mut self.redo)};
         if let Some(m)=src.pop(){dst.push(m);self.saved=false;true}else{false}
@@ -97,6 +109,10 @@ impl Document {
         self.marks.push(m);self.redo.clear();self.saved=false;
     }
     pub fn rendered(&self)->RgbaImage { render(&self.base,&self.marks) }
+    pub fn preview_rows(&self, rows:std::ops::Range<u32>)->RgbaImage {
+        let image=image::imageops::crop_imm(&self.base,0,rows.start,self.base.width(),rows.end-rows.start).to_image();
+        draw_marks(image,&self.marks,Transform::from_translate(0.,-(rows.start as f32)))
+    }
 }
 
 pub fn texture(ctx:&Context,img:&RgbaImage,limit:u32)->TextureHandle {
@@ -112,7 +128,9 @@ pub fn texture(ctx:&Context,img:&RgbaImage,limit:u32)->TextureHandle {
     ctx.load_texture("capture document",egui::ColorImage::from_rgba_unmultiplied([img.width() as usize,img.height() as usize],img.as_raw()),TextureOptions::LINEAR)
 }
 pub fn render(base:&RgbaImage,marks:&[Mark])->RgbaImage{
-    let mut out=base.clone();
+    draw_marks(base.clone(),marks,Transform::identity())
+}
+fn draw_marks(mut out:RgbaImage,marks:&[Mark],transform:Transform)->RgbaImage{
     if marks.is_empty(){return out}
     let (w,h)=out.dimensions();
     let alpha=out.as_raw().chunks_exact(4).any(|p|p[3]!=255);
@@ -123,7 +141,7 @@ pub fn render(base:&RgbaImage,marks:&[Mark])->RgbaImage{
         }
     }
     if let Some(mut canvas)=PixmapMut::from_bytes(out.as_mut(),w,h) {
-        for m in marks {m.paint(&mut canvas);}
+        for m in marks {m.paint(&mut canvas,transform);}
     }
     if alpha {
         for pixel in out.pixels_mut(){

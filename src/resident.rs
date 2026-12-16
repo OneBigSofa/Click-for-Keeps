@@ -29,6 +29,8 @@ pub const COUNT:usize=SHORTCUTS.len()+REC_KEYS.len();
 type Registrations=[bool;COUNT];
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain([0]).collect()}
 pub fn action_name(i:usize)->&'static str{
+    // Keep the old slot and all later user-defined bindings in keys-v2.
+    if let Some((Mode::Unit,_))=SHORTCUTS.get(i){return tr("영역 지정 (보조)", "Area (alternate)");}
     if let Some((mode,_))=SHORTCUTS.get(i){return mode.title();}
     let (ko,en)=REC_KEYS[i-SHORTCUTS.len()].0;
     tr(ko,en)
@@ -74,7 +76,7 @@ impl Chord{
 pub struct Prefs{
     pub language:Language,
     pub keys:[Option<Chord>;COUNT],pub auto_copy:bool,pub auto_save:bool,pub background:bool,
-    pub delay:u32,pub fixed:[i32;2],pub video:recorder::Options,
+    pub delay:u32,pub photo_cursor:bool,pub fixed:[i32;2],pub video:recorder::Options,
     pub tool:Tool,pub pen_color:usize,pub pen_width:u8,
 }
 impl Default for Prefs{
@@ -83,7 +85,7 @@ impl Default for Prefs{
             let letter=if i<SHORTCUTS.len(){SHORTCUTS[i].1}else{REC_KEYS[i-SHORTCUTS.len()].1};
             Chord::new(letter as u32,DEFAULT_MODS)
         });
-        Self{language:Language::default(),keys,auto_copy:true,auto_save:false,background:true,delay:0,fixed:[640,360],video:Default::default(),
+        Self{language:Language::default(),keys,auto_copy:true,auto_save:false,background:true,delay:0,photo_cursor:false,fixed:[640,360],video:Default::default(),
             tool:Tool::Pen,pen_color:0,pen_width:4}
     }
 }
@@ -156,6 +158,7 @@ impl Prefs{
                 match fields.as_slice(){
                     ["language",code]=>prefs.language=Language::parse(code),
                     ["auto-save",flag]=>prefs.auto_save=*flag=="1",
+                    ["photo-cursor",flag]=>prefs.photo_cursor=*flag=="1",
                     ["audio",pc,mic] if matches!(*pc,"0"|"1") && matches!(*mic,"0"|"1")=>{
                         prefs.video.system=*pc=="1";
                         prefs.video.mic=*mic=="1";
@@ -182,6 +185,7 @@ impl Prefs{
             self.video.system as u8,self.video.mic as u8,self.pen_color,self.pen_width));
         s.push_str(&format!("language {}\n",self.language.code()));
         s.push_str(&format!("auto-save {}\n",self.auto_save as u8));
+        s.push_str(&format!("photo-cursor {}\n",self.photo_cursor as u8));
         s
     }
     pub fn load()->(Self,Folders){
@@ -219,7 +223,7 @@ pub fn raise_existing(activate:bool)->bool{
 }
 struct Pending{rx:native::Job<ResultImage>,hidden_by_us:bool,previous:HWND,background:bool}
 pub struct ResultImage{
-    pub mode:Mode,pub image:image::RgbaImage,pub copied:bool,pub saved:bool,error:Option<String>
+    pub mode:Mode,pub image:image::RgbaImage,pub copied:bool,pub saved:bool,error:Option<String>,pub notice:Option<String>
 }
 impl ResultImage{
     fn complete(mode:Mode,image:image::RgbaImage,prefs:Prefs,folders:&Folders,
@@ -248,7 +252,7 @@ impl ResultImage{
                     "PNG saved, but clipboard copy failed.").into());
             }
         }
-        Self{mode,image,copied,saved,error}
+        Self{mode,image,copied,saved,error,notice:None}
     }
 }
 pub struct Resident{
@@ -256,7 +260,7 @@ pub struct Resident{
     owner:HWND,control:HWND,ctx:Context,taskbar:u32,
     pub tray:Cell<bool>,pub registered:Cell<Registrations>,pub prefs:Cell<Prefs>,
     pub delay:Cell<u32>,pub blocked:Cell<bool>,pub quit:Cell<bool>,pub settings:Cell<bool>,
-    fixed_origin:Cell<Option<(HWND,bool)>>,
+    fixed_origin:RefCell<Option<(HWND,bool,native::PhotoPointer)>>,
     pub record_setup:Cell<bool>,pub learning:Cell<bool>,pub key_hit:Cell<Option<Chord>>,
     // The tray window gets WM_HOTKEY even when the editor isn't being drawn.
     pub area_shortcut:Cell<Option<recorder::Options>>,
@@ -288,7 +292,7 @@ impl Resident{
                 area_shortcut:Cell::new(Some(recorder::Options{mode:Mode::Area,..prefs.video})),
                 record_origin:Cell::new(None),
                 delay:Cell::new(0),blocked:Cell::new(false),quit:Cell::new(false),settings:Cell::new(false),
-                fixed_origin:Cell::new(None),
+                fixed_origin:RefCell::new(None),
                 record_setup:Cell::new(false),learning:Cell::default(),key_hit:Cell::default(),record_job:RefCell::default(),recorded:RefCell::default(),
                 job:RefCell::new(None),results:RefCell::new(vec![]),error:RefCell::new(None)});
             INSTANCE.with(|i|i.replace(Rc::downgrade(&me)));
@@ -442,39 +446,44 @@ impl Resident{
         self.error.replace(Some(msg));
         self.show();
     }
-    pub fn sizing(&self)->bool{self.fixed_origin.get().is_some()}
+    pub fn sizing(&self)->bool{self.fixed_origin.borrow().is_some()}
     pub fn cancel_size(&self){
-        if let Some((previous,visible))=self.fixed_origin.take(){
+        if let Some((previous,visible,_))=self.fixed_origin.take(){
             if !visible{self.hide();}
             unsafe{if IsWindow(previous)!=0{SetForegroundWindow(previous);}}
         }
     }
     pub fn start(&self,mode:Mode,background:bool){
+        let mode=if mode==Mode::Unit{Mode::Area}else{mode};
         if matches!(self.stage(),Some(Stage::Selecting|Stage::Ready|Stage::Starting|Stage::Saving)){return;}
         if self.busy()||self.blocked.get(){return;}
         unsafe{
             if IsWindowEnabled(self.owner)==0{return;}
             let visible=IsWindowVisible(self.owner)!=0 && IsIconic(self.owner)==0;
-            let origin=(GetForegroundWindow(),visible);
+            // Snapshot on WM_HOTKEY, before hiding, waiting or opening the size dialog.
+            let pointer=native::PhotoPointer::start(self.prefs.get().photo_cursor,background);
+            let origin=(GetForegroundWindow(),visible,pointer);
             // The size dialog temporarily raises the editor. Return to the app
             // that was active at the keystroke, not the dialog that followed.
             if mode==Mode::Fixed(0,0){
-                self.fixed_origin.set(Some(origin));
+                self.fixed_origin.replace(Some(origin));
                 self.blocked.set(true);
                 self.show();
                 return;
             }
             let sizing=matches!(mode,Mode::Fixed(..)) && self.sizing();
-            let (previous,hidden_by_us)=if sizing{self.fixed_origin.take().unwrap()}else{origin};
+            let (previous,hidden_by_us,pointer)=if sizing{self.fixed_origin.take().unwrap()}else{origin};
             let background=background||sizing;
-            if visible{ShowWindow(self.owner,SW_HIDE);}
+            if visible{native::hide_for_capture(self.owner);}
             // A global shortcut is always immediate. Delay belongs to the launcher.
             let delay=if background{0}else{self.delay.get()};
             let owner=self.owner as isize;
             let prefs=self.prefs.get();
             let folders=self.folders.borrow().clone();
-            match native::begin(owner,self.control as _,mode,delay,move|image|{
-                ResultImage::complete(mode,image,prefs,&folders,|img|native::copy(owner,img))
+            match native::begin(owner,self.control as _,mode,delay,pointer,move|shot|{
+                let mut result=ResultImage::complete(shot.mode,shot.image,prefs,&folders,|img|native::copy(owner,img));
+                result.notice=shot.notice;
+                result
             }){
                 Ok(rx)=>{self.job.replace(Some(Pending{rx,previous,hidden_by_us,background}));}
                 Err(msg)=>self.fail(msg)
@@ -536,8 +545,8 @@ impl Resident{
         let stop_label=if self.stage()==Some(Stage::Ready){tr("녹화 준비 취소", "Cancel setup")}else{tr("녹화 저장 종료", "Stop & save")};
         let open=tr_format!("{} 열기", "Open {}",crate::brand::NAME);
         let exit=tr_format!("{} 종료", "Quit {}",crate::brand::NAME);
-        let items=if active{vec![open.as_str(),tr("영역 지정", "Select area"),tr("창 선택", "Window"),tr("전체 화면", "Full screen"),tr("설정", "Settings"),stop_label,tr("일시 정지 / 계속", "Pause / Resume")]}
-            else{vec![open.as_str(),tr("영역 지정", "Select area"),tr("창 선택", "Window"),tr("전체 화면", "Full screen"),tr("설정", "Settings"),exit.as_str(),tr("화면 녹화", "Screen recording")]};
+        let items=if active{vec![open.as_str(),Mode::Area.title(),Mode::Window.title(),Mode::Full.title(),tr("설정", "Settings"),stop_label,tr("일시 정지 / 계속", "Pause / Resume")]}
+            else{vec![open.as_str(),Mode::Area.title(),Mode::Window.title(),Mode::Full.title(),tr("설정", "Settings"),exit.as_str(),tr("화면 녹화", "Screen recording")]};
         for (i,title) in items.iter().enumerate(){
             if i==1 || i==4 || i==5{AppendMenuW(menu,MF_SEPARATOR,0,null());}
             AppendMenuW(menu,MF_STRING,i+1,wide(title).as_ptr());
@@ -618,7 +627,7 @@ impl Resident {
     pub fn visible(&self)->bool{unsafe{IsWindowVisible(self.owner)!=0 && IsIconic(self.owner)==0}}
     pub fn test_completion(&self,image:Option<image::RgbaImage>,copied:bool,saved:bool){
         let (tx,rx)=std::sync::mpsc::channel();
-        tx.send(Ok(image.map(|image|ResultImage{mode:Mode::Area,image,copied,saved,error:None}))).unwrap();
+        tx.send(Ok(image.map(|image|ResultImage{mode:Mode::Area,image,copied,saved,error:None,notice:None}))).unwrap();
         self.job.replace(Some(Pending{rx,previous:null_mut(),hidden_by_us:false,background:true}));
         unsafe{SendMessageW(self.control,FINISHED,0,0);}
     }
@@ -689,6 +698,18 @@ mod tests{
             for (i,&(mode,_)) in SHORTCUTS.iter().enumerate(){
                 let n=Mode::MODES.iter().position(|&m|m==mode);
                 assert_eq!(prefs.label(i),n.map(|n|format!("Ctrl + Shift + F{}",3*group+n+1)));
+            }
+        }
+    }
+    #[test]fn photo_cursor_independent_from_recording(){
+        for photo_cursor in [true,false]{
+            for cursor in [true,false]{
+                let video=recorder::Options{cursor,..Default::default()};
+                let prefs=Prefs{photo_cursor,video,delay:5,..Prefs::default()};
+                let encoded=prefs.encode();
+                assert_eq!(Prefs::parse(&encoded),Some(prefs));
+                let old=encoded.split("photo-cursor ").next().unwrap();
+                assert_eq!(Prefs::parse(old),Some(Prefs{photo_cursor:false,..prefs}));
             }
         }
     }
@@ -794,7 +815,7 @@ mod tests{
         for (auto_copy,auto_save) in [(true,false),(false,false),(false,true),(true,true)]{
             prefs.auto_copy=auto_copy;
             prefs.auto_save=auto_save;
-            let doc=ResultImage::complete(Mode::Free,image.clone(),prefs,&folders,&mut copy);
+            let doc=ResultImage::complete(Mode::Area,image.clone(),prefs,&folders,&mut copy);
             assert_eq!((doc.copied,doc.saved),(auto_copy,auto_save));
             assert!(doc.error.is_none());
             if !auto_save{assert!(!root.exists());}

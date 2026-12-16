@@ -8,7 +8,8 @@
     <?define Install="설치"?>
     <?define Cancel="취소"?>
     <?define Lead="현재 Windows 사용자에게만 설치합니다."?>
-    <?define Body="시작 메뉴에서 Click for Keeps를 열어 주세요. 로그인 시 자동 시작은 설정(F1) > 일반에서 켤 수 있습니다."?>
+    <?define Body="설치가 끝나면 바로 실행할 수 있습니다. 다음부터는 시작 메뉴에서 Click for Keeps를 열어 주세요."?>
+    <?define LaunchLabel="설치 후 Click for Keeps 실행"?>
     <?define Info="사용 중인 Click for Keeps가 있다면 작업을 저장하고 알림 영역에서 앱을 종료해 주세요. 기존 설정과 사진, 동영상은 그대로 유지됩니다."?>
   <?else?>
     <?define CP="1252"?>
@@ -18,7 +19,8 @@
     <?define Install="Install"?>
     <?define Cancel="Cancel"?>
     <?define Lead="Install for your Windows account only."?>
-    <?define Body="Open Click for Keeps from the Start menu. To start at sign-in, go to Settings (F1) > General."?>
+    <?define Body="You can launch Click for Keeps when setup finishes. To open it later, use the Start menu."?>
+    <?define LaunchLabel="Launch Click for Keeps after installation"?>
     <?define Info="If you have Click for Keeps open, save your work and quit it from the notification area first. Your settings, pictures and videos stay in place."?>
   <?endif?>
   <Product Id="$(var.ProductId)" Name="Click for Keeps" Language="$(var.Lang)" Codepage="$(var.CP)"
@@ -32,6 +34,9 @@
     <Property Id="ARPPRODUCTICON" Value="Keeps.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="$(var.LaunchLabel)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchKeeps" FileKey="KeepsExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" Impersonate="yes" />
     <Property Id="ARPCOMMENTS" Value="Screen Capture &amp; Recording for Windows - Developed by Eun-gyeol" />
     <!-- Leave the opt-in shortcut in place during a major upgrade. -->
     <SetProperty Id="KeepsStartupDir" Value="[StartupFolder]" Before="RemoveFiles" Sequence="execute">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</SetProperty>

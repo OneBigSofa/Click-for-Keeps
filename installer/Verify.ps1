@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $dir=Split-Path -Parent $PSScriptRoot
 $testRoot=Join-Path $PSScriptRoot ('.build/test-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-$ver='1.4.8'
+$ver='1.4.13'
 Expand-Archive -LiteralPath "$dir/Click for Keeps $ver Windows x64.zip" -DestinationPath "$testRoot/portable"
 $setup=Get-Item "$dir/Click-for-Keeps-$ver-Windows-x64-Setup.exe"
 $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($setup.FullName))
@@ -39,7 +39,29 @@ foreach ($lang in 'ko-kr','en-us') {
     $expected=if($lang -eq 'ko-kr'){'설치'}else{'Install'}
     if($button -ne $expected){throw "Unexpected button: $button"}
     $view.Close()
-    "$lang verified: $button, $ver, upgrade from either language"
+    $label=if($lang -eq 'ko-kr'){'설치 후 Click for Keeps 실행'}else{'Launch Click for Keeps after installation'}
+    if($props.WIXUI_EXITDIALOGOPTIONALCHECKBOX -ne '1' -or $props.WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT -cne $label){throw 'Launch checkbox text or default mismatch'}
+    $view=$db.OpenView('SELECT `Sequence` FROM `InstallUISequence` WHERE `Action` = ''ExitDialog''')
+    $view.Execute()
+    $row=$view.Fetch()
+    if(!$row -or $row.IntegerData(1) -ne -1){throw 'Missing successful-installation dialog'}
+    $view.Close()
+    $view=$db.OpenView('SELECT `Type` FROM `Control` WHERE `Dialog_` = ''ExitDialog'' AND `Property` = ''WIXUI_EXITDIALOGOPTIONALCHECKBOX''')
+    $view.Execute()
+    $row=$view.Fetch()
+    if(!$row -or $row.StringData(1) -ne 'CheckBox'){throw 'Launch checkbox missing on Finish page'}
+    $view.Close()
+    $view=$db.OpenView('SELECT `Type`,`Source` FROM `CustomAction` WHERE `Action` = ''LaunchKeeps''')
+    $view.Execute()
+    $row=$view.Fetch()
+    if(!$row -or $row.StringData(2) -ne 'KeepsExe' -or $row.IntegerData(1) -ne 210){throw 'Unexpected executable or launch type'}
+    $view.Close()
+    $view=$db.OpenView('SELECT `Argument`,`Condition`,`Ordering` FROM `ControlEvent` WHERE `Dialog_` = ''ExitDialog'' AND `Control_` = ''Finish'' AND `Event` = ''DoAction''')
+    $view.Execute()
+    $row=$view.Fetch()
+    if(!$row -or $row.StringData(1) -ne 'LaunchKeeps' -or $row.StringData(2) -ne 'WIXUI_EXITDIALOGOPTIONALCHECKBOX = "1" AND NOT Installed AND NOT REMOVE AND NOT REBOOTREQUIRED' -or $row.IntegerData(3) -ge 999){throw 'Finish must launch only when checked on a new install'}
+    $view.Close()
+    "$lang verified: $button, $ver, upgrade from either language, checked: $label"
     $out=Join-Path $testRoot $lang
     $log=Join-Path $testRoot "$lang.log"
     $argsMsi='/a "{0}" /qn /norestart TARGETDIR="{1}" /L*v "{2}"' -f $msi.FullName,$out,$log
@@ -50,7 +72,9 @@ foreach ($lang in 'ko-kr','en-us') {
         if($file.Count -ne 1){throw "Missing or duplicate: $name"}
         if($name -eq 'Quick Start.txt'){
             $content=Get-Content -LiteralPath $file[0].FullName -Raw -Encoding utf8
-            if(!$content.Contains('시작 메뉴에서') -or !$content.Contains('Open Click for Keeps from Start')){throw 'Guide mismatch'}
+            foreach($phrase in '앱이 한 번 열립니다','시작 메뉴에서','Open Click for Keeps from Start','위아래로 스크롤','Scroll up or down','휠을 누른 채','Hold down the mouse wheel'){
+                if(!$content.Contains($phrase)){throw "Guide mismatch: $phrase"}
+            }
         }else{
             if((Get-FileHash $file[0].FullName).Hash -ne (Get-FileHash "$testRoot/portable/$name").Hash){throw "Hash mismatch: $name"}
         }

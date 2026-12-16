@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Click for Keeps Setup")]
 [assembly: AssemblyProduct("Click for Keeps")]
 [assembly: AssemblyCompany("Team One Big Sofa")]
-[assembly: AssemblyVersion("1.4.8.0")]
-[assembly: AssemblyInformationalVersion("1.4.8")]
+[assembly: AssemblyVersion("1.4.13.0")]
+[assembly: AssemblyInformationalVersion("1.4.13")]
 
 internal static class Setup
 {

@@ -10,6 +10,9 @@ use std::{rc::Rc,time::{Instant,Duration}};
 #[path="verification.rs"]
 mod verification;
 
+#[path="canvas.rs"]
+mod canvas;
+
 // Drawing swatches belong to the user's document, not the application theme.
 const COLORS:[Color32;6]=[rgb(211,58,79),rgb(245,145,20),rgb(0,151,140),rgb(76,79,228),rgb(133,79,216),rgb(30,38,62)];
 const UV:Rect=Rect{min:Pos2::ZERO,max:pos2(1.,1.)};
@@ -62,9 +65,9 @@ pub struct Studio{
     startup:Option<Result<bool,String>>,
     mic_check:Option<std::sync::mpsc::Receiver<MicCheck>>,mic_status:Option<MicCheck>,
     key_slot:Option<usize>,key_error:Option<String>,
-    options:recorder::Options,last_movie:Option<std::path::PathBuf>,
+    options:recorder::Options,last_movie:Option<std::path::PathBuf>,last_photo_dir:Option<std::path::PathBuf>,
     owner:isize,res:Option<Rc<Resident>>,docs:Vec<Document>,active:Option<usize>,tool:Tool,
-    view:Option<TextureHandle>,dragging:Option<Mark>,moving:bool,zoom:Option<f32>,pan:Vec2,
+    view:Option<canvas::Preview>,dragging:Option<Mark>,navigation:canvas::Navigation,zoom:Option<f32>,pan:Vec2,
     wheel:WheelZoom,
     popup:Option<Popup>,notice:Option<(String,bool,Instant)>,action:Action,delay:u32,
     color:usize,width:f32,exiting:bool,fixed:[i32;2]
@@ -121,8 +124,8 @@ fn capture_output(copy:bool,save:bool)->(&'static str,&'static str){
 }
 impl Studio{
     fn init(owner:isize)->Self{
-        Self{mic_check:None,mic_status:None,key_slot:None,key_error:None,options:recorder::Options::default(),last_movie:None,
-            startup:None,owner,res:None,docs:vec![],active:None,tool:Tool::Pen,view:None,dragging:None,moving:false,zoom:None,pan:Vec2::ZERO,wheel:WheelZoom::default(),popup:None,notice:None,action:Action::None,delay:0,color:0,width:4.,exiting:false,fixed:[640,360]}
+        Self{mic_check:None,mic_status:None,key_slot:None,key_error:None,options:recorder::Options::default(),last_movie:None,last_photo_dir:None,
+            startup:None,owner,res:None,docs:vec![],active:None,tool:Tool::Pen,view:None,dragging:None,navigation:canvas::Navigation::default(),zoom:None,pan:Vec2::ZERO,wheel:WheelZoom::default(),popup:None,notice:None,action:Action::None,delay:0,color:0,width:4.,exiting:false,fixed:[640,360]}
     }
     pub fn new(cc:&eframe::CreationContext<'_>,live:bool,pref:Prefs,folders:Folders)->Self{
         let owner=cc.window_handle().ok().and_then(|h|match h.as_raw(){
@@ -150,7 +153,7 @@ impl Studio{
         self.notice=Some((msg.into(),error,Instant::now()));
     }
     fn open(&mut self,ctx:&Context,i:usize){
-        self.active=Some(i);self.dragging=None;self.moving=false;self.pan=Vec2::ZERO;self.zoom=None;
+        self.active=Some(i);self.dragging=None;self.navigation=canvas::Navigation::default();self.pan=Vec2::ZERO;self.zoom=None;
         self.wheel=WheelZoom::default();
         self.refresh(ctx);
     }
@@ -168,17 +171,15 @@ impl Studio{
         self.open(ctx,0);
     }
     fn refresh(&mut self,ctx:&Context){
-        if let Some(i)=self.active {
-            let doc=&self.docs[i];
-            self.view=Some(if doc.marks.is_empty(){texture(ctx,&doc.base,8192)}else{texture(ctx,&doc.rendered(),8192)});
-        }
+        self.view=None;
+        ctx.request_repaint();
     }
     fn home(&mut self,ctx:&Context){
         if let Some(i)=self.active.take(){
             let d=&mut self.docs[i];
             d.thumb=if d.marks.is_empty(){texture(ctx,&d.base,440)}else{texture(ctx,&d.rendered(),440)};
         }
-        self.dragging=None;self.view=None;self.moving=false;
+        self.dragging=None;self.view=None;self.navigation.stop();
     }
     pub fn minimize_on_login(&self){
         if let Some(res)=&self.res{res.hide_after_first_frame();}
@@ -234,6 +235,7 @@ impl Studio{
                         tr("이미 있는 파일이에요. 다른 이름으로 저장해 주세요.", "File already exists. Choose another name.").to_owned()
                     }else{tr_format!("저장하지 못했어요. {e}", "Could not save. {e}")})?;
                     self.docs[i].saved=true;
+                    self.last_photo_dir=path.parent().map(std::path::Path::to_path_buf);
                     self.toast(tr_format!("저장 완료  ·  {}", "Saved  ·  {}",path.display()),false);
                 }
             }
@@ -274,6 +276,10 @@ impl Studio{
             for doc in pending.into_iter().rev(){
                 self.add(ctx,doc.image,Some(doc.mode));
                 self.docs[0].saved=doc.saved;
+                if let Some(message)=doc.notice {
+                    self.toast(message,true);
+                    continue;
+                }
                 match (doc.copied,doc.saved){
                     (true,true)=>self.toast(tr("클립보드에 복사하고 원본을 PNG로 저장했어요.", "Copied to clipboard and saved the original PNG."),false),
                     (false,true)=>self.toast(tr("원본을 PNG로 자동 저장했어요.", "Original PNG saved automatically."),false),
@@ -285,7 +291,7 @@ impl Studio{
         }
     }
     fn area_shortcut(&self)->Option<recorder::Options>{
-        if self.key_slot.is_some() || self.dragging.is_some() || self.moving ||
+        if self.key_slot.is_some() || self.dragging.is_some() || self.navigation.busy() ||
            self.mic_check.is_some() || self.popup.is_some_and(|p|!p.settings()){
             return None;
         }
@@ -330,8 +336,8 @@ impl Studio{
         if self.popup==Some(Popup::Shortcuts){
             if let Some(i)=self.key_slot{return self.learn_key(ctx,i);}
         }
-        if self.popup.is_some() || self.dragging.is_some() || self.moving {
-            if ctx.input(|i|i.key_pressed(Key::Escape)){self.popup=None;self.dragging=None;self.moving=false;}
+        if self.popup.is_some() || self.dragging.is_some() || self.navigation.busy() {
+            if ctx.input(|i|i.key_pressed(Key::Escape)){self.popup=None;self.dragging=None;self.navigation.stop();}
             return
         }
         ctx.input(|i|{
@@ -478,41 +484,48 @@ impl Studio{
         let rec_y=if compact{218.}else{244.};
         let recent_y=if compact{317.}else{362.};
         label(&p,pos2(32.,cap_y),tr("새 캡처", "Capture"),21.,true,INK);
-        let delay=match self.delay{0=>tr("지연 없음", "No delay"),3=>tr("3초 후", "3 s delay"),5=>tr("5초 후", "5 s delay"),_=>tr("10초 후", "10 s delay")};
+        let delay=match self.delay{0=>tr("즉시", "Instant"),3=>tr("3초 후", "3 s timer"),5=>tr("5초 후", "5 s timer"),_=>tr("10초 후", "10 s timer")};
         let output=capture_output(prefs.auto_copy,prefs.auto_save).0;
         let summary=format!("{output}  ·  {delay}");
         label(&p,pos2(138.,cap_y),summary,13.,false,SUB);
-        let extra=[(tr("자유형", "Freehand"),Mode::Free),(tr("단위 영역", "Element"),Mode::Unit),(tr("크기 지정", "Fixed size"),Mode::Fixed(0,0)),(tr("스크롤", "Scrolling"),Mode::Scroll)];
-        let bw=((w-359.)/4.).min(108.);
-        for (i,(title,mode)) in extra.into_iter().enumerate(){
-            if btn(ui,box_at(w-24.-bw*(4-i) as f32,cap_y-16.,bw-8.,32.),title,false){
-                self.action=if mode==Mode::Fixed(0,0){Action::Popup(Popup::Fixed)}else{Action::Capture(mode)};
-            }
+        if btn(ui,box_at(w-247.,cap_y-16.,103.,32.),tr("사진 저장 폴더", "Screenshots"),false){
+            let kind=if prefs.auto_save{Kind::AutoPhoto}else{Kind::Photo};
+            self.action=Action::Folder(kind,FolderAction::Open);
         }
-        let cw=(w-96.)/3.;
-        for (idx,mode) in Mode::MODES.into_iter().enumerate(){
-            let x=32.+(cw+16.)*idx as f32;
-            let r=box_at(x,cap_y+27.,cw,if compact{80.}else{92.});
+        if btn(ui,box_at(w-135.,cap_y-16.,103.,32.),tr("캡처 설정", "Capture settings"),false){
+            self.action=Action::Popup(Popup::CaptureSettings);
+        }
+        let gap=if w<820.{8.}else{12.};
+        let count=Mode::CAPTURE_ROW.len() as f32;
+        let cw=(w-64.-gap*(count-1.))/count;
+        for (idx,mode) in Mode::CAPTURE_ROW.into_iter().enumerate(){
+            let x=32.+(cw+gap)*idx as f32;
+            let r=box_at(x,cap_y+24.,cw,if compact{84.}else{96.});
             let a=hit(ui,r);
             let primary=idx==0;
             let focus=a.hovered();
             let fill=if primary{if focus{DEEP}else{BRAND}}else if focus{RAISED}else{PAPER};
             let fg=if primary{BAR}else{INK};
             card(&p,r,11,fill,if primary{fill}else if focus{BRAND}else{EDGE});
-            let c=pos2(x+38.,r.center().y);
-            p.rect_filled(center(c,44.,44.),10,if primary{alpha(TINT,30)}else{PALE});
-            symbol(&p,c,25.,mode.icon(),if primary{TINT}else{BRAND});
-            let tx=x+73.;
-            label(&p,pos2(tx,c.y-14.),mode.title(),18.,true,fg);
+            let c=r.center();
+            let offset=if compact{23.}else{27.};
+            symbol(&p,c-vec2(0.,offset),if compact{20.}else{23.},mode.icon(),if primary{TINT}else{BRAND});
+            mid(&p,c+vec2(0.,2.),mode.title(),if cw<145.{15.}else{16.},true,fg);
             let slot=resident::SHORTCUTS.iter().position(|&(m,_)|m==mode).unwrap();
             let ok=self.res.as_ref().map_or(checking,|r|r.registered.get()[slot]);
             let binding=prefs.label(slot);
             let conflict=binding.is_some()&&!ok;
-            let name=if conflict{tr("등록 실패 · 설정 확인", "Key unavailable").to_owned()}else{binding.unwrap_or_else(||tr("단축키 꺼짐", "Shortcut off").into())};
-            if conflict{p.rect_filled(box_at(tx-4.,c.y+4.,132.,23.),5,DANGER);}
-            label(&p,pos2(tx,c.y+15.),name,if cw<230.{12.}else{13.},true,
-                if conflict{RED}else if primary{TINT}else{SILVER});
-            if a.on_hover_text([tr("마우스로 드래그해서 영역을 선택합니다.", "Drag to select an area."),tr("캡처할 창을 클릭합니다.", "Click a window to capture it."),tr("연결된 모든 모니터를 한 장에 담습니다.", "Capture all displays in one image.")][idx]).clicked(){self.action=Action::Capture(mode);}
+            let mut name=if conflict{tr("단축키 충돌", "Key unavailable").to_owned()}else{binding.unwrap_or_else(||tr("단축키 꺼짐", "Shortcut off").into())};
+            let key_size=if cw<145.{12.}else{13.};
+            if p.layout_no_wrap(name.clone(),font(key_size,true),fg).size().x>cw-12.{
+                name=name.replace(" + ","+");
+            }
+            let key_pos=c+vec2(0.,offset);
+            if conflict{p.rect_filled(center(key_pos,cw-16.,19.),5,DANGER);}
+            mid(&p,key_pos,name,key_size,true,if conflict{RED}else if primary{TINT}else{SILVER});
+            if a.on_hover_text(mode.hint()).clicked(){
+                self.action=if let Mode::Fixed(..)=mode {Action::Popup(Popup::Fixed)} else {Action::Capture(mode)};
+            }
         }
         self.recording_row(ui,w,rec_y,compact);
         label(&p,pos2(32.,recent_y),tr("최근 캡처", "Recent captures"),19.,true,INK);
@@ -599,29 +612,28 @@ impl Studio{
         }
         let r=box_at(20.,191.,w-40.,h-253.);
         panel(&p,r,10,BAR,EDGE);
-        let fit=((r.width()-28.)/size.x).min((r.height()-28.)/size.y).min(1.);
+        let body=r.shrink(14.);
+        let fit=(body.width()/size.x).min(body.height()/size.y).min(1.);
+        self.navigation.prepare(body,size,doc.starts_at_top(),&mut self.zoom,&mut self.pan);
         let scale=self.zoom.unwrap_or(fit);
-        let target=Rect::from_center_size(r.center()+self.pan,size*scale);
-        let clip=r.shrink(3.).intersect(target);
+        let hand=self.tool==Tool::Pan;
+        let a=self.navigation.interact(ui,body,size*scale,&mut self.pan,hand,self.dragging.is_some());
+        let target=Rect::from_center_size(body.center()+self.pan,size*scale);
+        let clip=body.intersect(target);
         let brush=p.with_clip_rect(clip);
-        let a=ui.interact(r,Id::new("canvas"),Sense::click_and_drag()).on_hover_cursor(if self.tool==Tool::Pan{CursorIcon::Grab}else{CursorIcon::Crosshair});
-        if let Some(view)=&self.view{
-            brush.rect_filled(target,0,Color32::WHITE);
-            brush.image(view.id(),target,UV,Color32::WHITE);
-        }
+        canvas::Preview::paint(&mut self.view,&brush,doc,target,scale);
         let cursor=ui.input(|i|i.pointer.interact_pos());
         let position=|v:Pos2|((v-target.min)/scale).clamp(Vec2::ZERO,size-vec2(0.01,0.01)).to_pos2();
         if let Some(q)=cursor{
-            if a.hovered()&&ui.input(|i|i.pointer.primary_pressed()){
-                if self.tool==Tool::Pan{self.moving=true;}
-                else if clip.contains(q){self.dragging=Some(Mark{tool:self.tool,color:COLORS[self.color],width:self.width,points:vec![position(q)]});}
+            if !hand && !self.navigation.busy() && a.hovered() && clip.contains(q)
+                && ui.input(|i|i.pointer.primary_pressed()) {
+                self.dragging=Some(Mark{tool:self.tool,color:COLORS[self.color],width:self.width,points:vec![position(q)]});
             }
-            if self.moving {self.pan+=ui.input(|i|i.pointer.delta());}
             if let Some(m)=self.dragging.as_mut(){
                 m.extend(position(q));m.preview(&brush,target.min,scale);
             }
         }
-        if let Some(q) = cursor.filter(|_| a.hovered() && self.dragging.is_none() && !self.moving) {
+        if let Some(q) = cursor.filter(|_| a.hovered() && self.dragging.is_none() && !self.navigation.busy()) {
             let steps = ui.input(|i| self.wheel.steps(&i.events));
             if steps != 0 {
                 let next = (scale * 1.2_f32.powi(steps)).clamp(fit.min(0.1), 8.);
@@ -634,21 +646,25 @@ impl Studio{
         }
 
         if ui.input(|i|i.pointer.primary_released()){
-            self.moving=false;
             if let Some(m)=self.dragging.take().filter(|m|m.valid()){
                 self.docs[i].add(m);
                 self.refresh(ui.ctx());
                 ui.ctx().request_repaint();
             }
         }
-        if !ui.input(|i|i.pointer.primary_down()){self.moving=false;self.dragging=None;}
-        let maxpan=(target.size()+r.size())*0.5-Vec2::splat(30.);
-        self.pan=self.pan.clamp(-maxpan,maxpan);
-        label(&p,pos2(26.,h-32.),tr("휠로 확대 · 축소    /    H로 화면 이동    /    Esc로 목록", "Scroll to zoom    /    H to pan    /    Esc to go back"),13.,false,SUB);
+        if !ui.input(|i|i.pointer.primary_down()){self.dragging=None;}
+        label(&p,pos2(26.,h-32.),tr("휠 돌려 확대·축소   /   휠 누른 채 끌어 이동   /   Esc 목록", "Wheel to zoom   /   Middle-drag to pan   /   Esc to go back"),13.,false,SUB);
         let fit_label=tr_format!("{:.0}%   맞춤", "{:.0}%   Fit",scale*100.);
-        if zoom_btn(ui,box_at(w-256.,h-48.,40.,32.),false){self.zoom=Some((scale/1.25).max(fit.min(0.1)));}
-        if btn(ui,box_at(w-210.,h-48.,140.,32.),&fit_label,false){self.zoom=None;self.pan=Vec2::ZERO;}
-        if zoom_btn(ui,box_at(w-64.,h-48.,40.,32.),true){self.zoom=Some((scale*1.25).min(8.));}
+        let smaller=zoom_btn(ui,box_at(w-256.,h-48.,40.,32.),false);
+        let reset=btn(ui,box_at(w-210.,h-48.,140.,32.),&fit_label,false);
+        let larger=zoom_btn(ui,box_at(w-64.,h-48.,40.,32.),true);
+        if reset {self.zoom=None;self.pan=Vec2::ZERO;}
+        else if smaller || larger {
+            // Keep the same part of a long page in view, not the image midpoint.
+            let next=if smaller{(scale/1.25).max(fit.min(0.1))}else{(scale*1.25).min(8.)};
+            self.pan*=next/scale;
+            self.zoom=Some(next);
+        }
     }
     fn check_microphone(&mut self,ctx:&Context){
         if self.mic_check.is_some(){return;}
@@ -695,6 +711,12 @@ impl Studio{
             Kind::Video=>next.video_path().ok(),
         };
         if action==FolderAction::Open{
+            if kind==Kind::Photo && current.is_none(){
+                if let Some(dir)=self.last_photo_dir.as_ref().filter(|p|p.is_dir()){return recorder::show_folder(dir);}
+                let pictures=folders::known_folder(&windows_sys::Win32::UI::Shell::FOLDERID_Pictures,
+                    tr("Windows 사진 폴더를 찾을 수 없어요.", "Windows Pictures folder not found."))?;
+                return recorder::show_folder(&pictures);
+            }
             if let Some(dir)=current{return recorder::show_folder(&dir);}
             return Err(tr("저장 폴더가 없어요.", "No folder selected.").into());
         }
@@ -951,23 +973,28 @@ impl Studio{
                 }
             }
             Popup::CaptureSettings=>{
-                label(&p,pos2(x,y+66.),tr("캡처 직후","After capture"),15.,true,TEXT);
+                label(&p,pos2(x,y+58.),tr("캡처 직후","After capture"),15.,true,TEXT);
                 for (i,(copy,save)) in [(true,false),(true,true),(false,true),(false,false)].into_iter().enumerate(){
                     let selected=(pref.auto_copy,pref.auto_save)==(copy,save);
-                    if btn(ui,box_at(x+123.5*i as f32,y+83.,115.5,36.),capture_output(copy,save).0,selected){
+                    if btn(ui,box_at(x+123.5*i as f32,y+73.,115.5,34.),capture_output(copy,save).0,selected){
                         next.auto_copy=copy;
                         next.auto_save=save;
                     }
                 }
-                label(&p,pos2(x,y+137.),capture_output(pref.auto_copy,pref.auto_save).1,13.5,false,SUB);
-                self.folder_row(ui,x,y+175.,Kind::AutoPhoto);
-                self.folder_row(ui,x,y+239.,Kind::Photo);
-                p.hline(r.x_range().shrink(26.),y+289.,(1.,EDGE));
-                label(&p,pos2(x,y+320.),tr("캡처 지연", "Delay"),15.,true,TEXT);
-                for (i,(seconds,title)) in [(0,tr("없음", "None")),(3,tr("3초", "3 s")),(5,tr("5초", "5 s")),(10,tr("10초", "10 s"))].into_iter().enumerate(){
-                    if btn(ui,box_at(x+117.+94.*i as f32,y+302.,87.,36.),title,self.delay==seconds){self.delay=seconds;}
+                label(&p,pos2(x,y+121.),capture_output(pref.auto_copy,pref.auto_save).1,13.5,false,SUB);
+                self.folder_row(ui,x,y+154.,Kind::AutoPhoto);
+                self.folder_row(ui,x,y+211.,Kind::Photo);
+                p.hline(r.x_range().shrink(26.),y+258.,(1.,EDGE));
+                label(&p,pos2(x,y+281.),tr("마우스 커서","Mouse cursor"),15.,true,TEXT);
+                for (i,(enabled,title)) in [(false,tr("제외","Exclude")),(true,tr("포함","Include"))].into_iter().enumerate(){
+                    if btn(ui,box_at(x+117.+94.*i as f32,y+265.,87.,32.),title,pref.photo_cursor==enabled){next.photo_cursor=enabled;}
                 }
-                label(&p,pos2(x+117.,y+353.),tr("단축키는 지연 없이 시작하고 캡처 후 편집기가 열려요.", "Shortcuts skip the delay and open the editor after capture."),13.,false,SUB);
+                label(&p,pos2(x+310.,y+281.),tr("선택 십자선은 제외돼요","No selection crosshair"),13.,false,SUB);
+                label(&p,pos2(x,y+321.),tr("캡처 타이머", "Capture timer"),15.,true,TEXT);
+                for (i,(seconds,title)) in [(0,tr("없음", "None")),(3,tr("3초", "3 s")),(5,tr("5초", "5 s")),(10,tr("10초", "10 s"))].into_iter().enumerate(){
+                    if btn(ui,box_at(x+117.+94.*i as f32,y+305.,87.,32.),title,self.delay==seconds){self.delay=seconds;}
+                }
+                label(&p,pos2(x,y+353.),tr("버튼을 누른 뒤 메뉴를 열 시간을 줘요. 단축키는 바로 시작해요.", "Time to open a menu after clicking Capture. Shortcuts skip the timer."),13.,false,SUB);
                 label(&p,pos2(x,y+389.),tr("크기 지정 기본값", "Default size"),15.,true,TEXT);
                 for j in 0..2{
                     let l=x+117.+190.*j as f32;
@@ -1176,7 +1203,7 @@ impl Studio{
                 if self.popup==Some(Popup::Fixed){next.fixed=pref.fixed;}
                 if next!=pref{self.save_options(next);}
             }
-            if let Some(res)=&self.res{res.blocked.set(self.popup.is_some()||self.dragging.is_some()||self.moving);}
+            if let Some(res)=&self.res{res.blocked.set(self.popup.is_some()||self.dragging.is_some()||self.navigation.busy());}
             if let Err(msg)=self.handle(ctx,action){self.toast(msg,true);ctx.request_repaint();}
             if self.popup!=Some(Popup::Fixed){
                 if let Some(res)=&self.res{res.cancel_size();}
@@ -1188,7 +1215,7 @@ impl Studio{
                 res.area_shortcut.set(self.area_shortcut());
                 if self.key_slot.is_none(){res.key_hit.set(None);}
             }
-            if let Some(res)=&self.res{res.blocked.set(self.popup.is_some()||self.dragging.is_some()||self.moving);}
+            if let Some(res)=&self.res{res.blocked.set(self.popup.is_some()||self.dragging.is_some()||self.navigation.busy());}
         }
     }
 }
