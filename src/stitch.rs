@@ -101,22 +101,30 @@ fn alignment(prev:&RgbaImage,next:&RgbaImage)->Option<Join>{
         similar(a,j+stride,b,i+stride,10)
     };
 
+    // A shorter, false shift can put more repeated table rules on top of
+    // each other than a long, correct shift. Weight each vote count by
+    // the fraction of visible probes that agree, in both directions.
+    let score=|hits:usize,visible:usize| {
+        if hits<8 || hits*6<probes.len(){0}
+        else { hits*hits*1000/visible.max(1) }
+    };
     let (mut best,mut runner,mut shift)=(0,0,0);
     let mut strongest_up=0;
     for dy in 1..=h-minimum {
         let offset=dy*stride;
-        let (mut down,mut up)=(0,0);
+        let (mut down,mut up,mut below,mut above)=(0,0,0,0);
         for &i in &probes {
-            if i+offset+stride<a.len() && matches(i,i+offset) {down+=1;}
-            if i>=offset+stride && matches(i,i-offset) {up+=1;}
+            if i+offset+stride<a.len() {below+=1; down+=matches(i,i+offset) as usize;}
+            if i>=offset+stride {above+=1; up+=matches(i,i-offset) as usize;}
         }
-        strongest_up=strongest_up.max(up);
+        let down=score(down,below);
+        strongest_up=strongest_up.max(score(up,above));
         if down>best {runner=best; best=down; shift=dy;}
         else {runner=runner.max(down);}
     }
     // Do not silently connect repeated patterns, reverse motion or a tiny
     // animation unrelated to the main content.
-    if best<8 || best*6<probes.len() || runner.max(strongest_up)*100>=best*93{return None;}
+    if best==0 || runner.max(strongest_up)*100>=best*93{return None;}
     let offset=shift*stride;
     let mut rows=Vec::new();
     let mut possible=0;
@@ -431,6 +439,27 @@ mod tests {
         assert_eq!(image::imageops::crop_imm(&actual,0,120,320,280).to_image(),expected);
         let striped=|offset|RgbaImage::from_fn(99,240,|_,y|Rgba([(((y+offset)%12)*20) as u8;4]));
         assert!(auto_overlap(&striped(0u32),&striped(2)).is_err());
+    }
+
+    #[test]
+    fn long_scroll_prefers_unique_content_over_repeated_table_rules(){
+        let table=|top:u32|RgbaImage::from_fn(752,540,|x,y|{
+            let row=y+top;
+            let shade=if row%100==38 { 190 }
+                else if (55..68).contains(&(row%100)) && x>=45 && x<165 {
+                    ((row*71+x*43+row/100*97)%165) as u8
+                }else { 250 };
+            Rgba([shade,shade,shade,255])
+        });
+        let mut second=table(330);
+        // A tiny rendering change means the match cannot use byte equality.
+        second.put_pixel(44,85,Rgba([248,250,250,255]));
+        let mut pages=Sequence::new(table(0),None).unwrap();
+        assert_eq!(pages.track(second,false),Ok(330));
+        assert_eq!(pages.track(table(0),false),Ok(0));
+        assert_eq!(pages.position(),0);
+        assert!(!pages.has_pending());
+        assert_eq!(pages.height(),870);
     }
 
     fn sticky(top:u32,height:u32)->RgbaImage{

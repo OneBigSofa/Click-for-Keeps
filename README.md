@@ -18,7 +18,9 @@
   Unsigned preview · Installer or portable ZIP · <a href="#code-signing-policy">Code signing policy</a>
 </p>
 
-![Click for Keeps home screen with area, window and full-screen options for screenshots and recordings](docs/home.png)
+> **Version note:** The download above is 1.4.8. The screenshots and scrolling instructions below show 1.4.13, which is still in review.
+
+![The 1.4.13 home screen with Select area, Window, Fixed size, Scroll capture and Full screen above the recording controls](docs/home.png)
 
 ## Get started
 
@@ -27,15 +29,28 @@ Neither the installer nor the app is digitally signed. Windows may show a SmartS
 
 ### Take a screenshot
 
+Open Click for Keeps. You can leave it minimized while you work.
 Press **Ctrl + Shift + C** and drag around the part of the screen you want to share.
 The editor opens with your capture. Press **A** and drag an arrow toward the spot.
 Use **Ctrl + C** to copy the annotated image or **Ctrl + S** to save it as a PNG.
+Use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
+
+### Capture a page longer than your screen · 1.4.13
+
+Want to send a weekend itinerary in one image? Start anywhere on the page.
+
+1. Press **Ctrl + Shift + S** and drag around the part of the window that scrolls.
+2. Scroll up or down, keeping some of the previous screen in view. Or choose **Auto scroll** to move down automatically.
+3. Click **Done**. In the editor, press **R** and draw a box around the time you want to highlight.
 
 <p align="center">
-  <img src="docs/editor.png" width="680" alt="The screenshot editor with the arrow tool selected and a red arrow pointing to the sun in a sample landscape">
+  <img src="docs/editor.png" width="800" alt="A 752 × 1530 itinerary in the editor at 100% zoom, with Saturday’s schedule outlined in red and a scrollbar on the right">
 </p>
 
-Use **Ctrl + Z** to undo and **Ctrl + Y** to redo.
+Drag the scrollbar or hold down the mouse wheel and drag to move around. Turn the wheel to zoom. **Fit** shows the whole image.
+Copy and **Save PNG** include the entire capture, not just the part in view.
+
+Check the joins before sharing. Repeating patterns or a large jump can leave a gap or duplicate a section.
 
 ### Record your screen
 
