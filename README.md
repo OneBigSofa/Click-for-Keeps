@@ -14,17 +14,17 @@
 
 <p align="center">
   Free and open source · No ads · English and Korean<br>
-  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8">Download v1.4.8 for Windows x64 →</a></strong><br>
+  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13">Download v1.4.13 for Windows x64 →</a></strong><br>
   Unsigned preview · Installer or portable ZIP · <a href="#code-signing-policy">Code signing policy</a>
 </p>
 
-> **Version note:** The download above is 1.4.8. The screenshots and scrolling instructions below show 1.4.13, which is still in review.
+**New in 1.4.13:** Scroll up or down to capture a long page in one image. In the editor, use the scrollbar or hold down the mouse wheel and drag.
 
 ![The 1.4.13 home screen with Select area, Window, Fixed size, Scroll capture and Full screen above the recording controls](docs/home.png)
 
 ## Get started
 
-On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
+On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
 Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
 
 ### Take a screenshot
@@ -91,8 +91,8 @@ from any images or logs before posting.
 
 ## Code signing policy
 
-**The [v1.4.8 installer and portable app](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.8) are unsigned.**
-We built this preview locally before automated builds began. The SHA-256
+**The [v1.4.13 installer and portable app](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13) are unsigned.**
+Both packages come from the [Windows build for v1.4.13](https://github.com/OneBigSofa/Click-for-Keeps/actions/runs/49714161116). The SHA-256
 checksums on the release page help you verify that your download matches
 the published file. They do not verify the publisher's identity.
 
