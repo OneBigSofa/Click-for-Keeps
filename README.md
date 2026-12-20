@@ -133,7 +133,9 @@ See our [privacy policy](#privacy-policy) for how the app and installer handle y
 See [folder selection](src/folders.rs), [clipboard handling](src/native.rs),
 [recording output](src/recorder.rs) and [preferences](src/resident.rs).
 Settings live in local application data under Click for Keeps/keys-v2.txt.
-Windows startup is opt-in. Turn it off before moving a portable build.
+Starting with 1.4.14, interactive setup preselects a desktop shortcut and
+starting in the tray at sign-in. Uncheck either during setup. Change startup
+later in Settings → General. Portable builds do not register automatically.
 
 ### Build from source
 

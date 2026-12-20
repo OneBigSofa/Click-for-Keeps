@@ -122,6 +122,8 @@ fn capture_output(copy:bool,save:bool)->(&'static str,&'static str){
         (false,false)=>(tr("편집기만","Editor only"),tr("편집기에서 직접 복사하거나 저장해요.","Open the editor without copying or saving automatically.")),
     }
 }
+#[path = "resize.rs"]
+mod resize;
 impl Studio{
     fn init(owner:isize)->Self{
         Self{mic_check:None,mic_status:None,key_slot:None,key_error:None,options:recorder::Options::default(),last_movie:None,last_photo_dir:None,
@@ -132,6 +134,7 @@ impl Studio{
             RawWindowHandle::Win32(w)=>Some(w.hwnd.get()),_=>None
         }).unwrap_or(0);
         let mut s=Self::init(owner);
+        if owner != 0 { resize::install(owner); }
         if live{s.res=Resident::new(owner,cc.egui_ctx.clone(),pref,folders);}
         s.apply_controls(pref);
         if let Some(res)=&s.res{res.delay.set(pref.delay);}

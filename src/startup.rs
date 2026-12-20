@@ -1,4 +1,4 @@
-//! Opt-in, current-user Startup shortcut. Never change it merely by launching the app.
+//! Current-user Startup shortcut shared with Setup. Never change it merely by launching the app.
 use crate::{folders, i18n::tr};
 use std::{ffi::OsString, fs, os::windows::ffi::OsStringExt, path::Path};
 use windows::{

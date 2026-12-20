@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $dir=Split-Path -Parent $PSScriptRoot
 $testRoot=Join-Path $PSScriptRoot ('.build/test-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-$ver='1.4.13'
+$ver='1.4.14'
 Expand-Archive -LiteralPath "$dir/Click for Keeps $ver Windows x64.zip" -DestinationPath "$testRoot/portable"
 $setup=Get-Item "$dir/Click-for-Keeps-$ver-Windows-x64-Setup.exe"
 $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($setup.FullName))
@@ -26,6 +26,37 @@ foreach ($lang in 'ko-kr','en-us') {
     $props=@{}
     while($row=$view.Fetch()){$props[$row.StringData(1)]=$row.StringData(2)}
     $view.Close()
+    $view=$db.OpenView('SELECT `Action`,`Sequence` FROM `InstallUISequence`')
+    $view.Execute()
+    $sequence=@{}
+    while($row=$view.Fetch()){$sequence[$row.StringData(1)]=$row.IntegerData(2)}
+    $view.Close()
+    if(!$sequence.KeepsWelcome -or $sequence.KeepsWelcome -ge $sequence.CostFinalize){throw 'Shortcut selection must precede costing'}
+    foreach($kind in 'Desktop','Startup'){
+        $choice="Want$kind"
+        $flag=$kind.ToUpperInvariant()+'SHORTCUT'
+        if($props[$choice] -ne '1'){throw "$kind must start checked"}
+        $view=$db.OpenView("SELECT `Property` FROM `Control` WHERE `Dialog_`='KeepsWelcome' AND `Control`='$kind' AND `Type`='CheckBox'")
+        $view.Execute()
+        if($view.Fetch().StringData(1) -cne $choice){throw "$kind checkbox missing"}
+        $view.Close()
+        $view=$db.OpenView("SELECT `Condition`,`Argument` FROM `ControlEvent` WHERE `Dialog_`='KeepsWelcome' AND `Control_`='Install' AND `Event`='[$flag]'")
+        $view.Execute()
+        $row=$view.Fetch()
+        if($row.StringData(1) -cne ($choice+' = "1"') -or $row.StringData(2) -ne '1'){throw "$kind checkbox event mismatch"}
+        $view.Close()
+        $view=$db.OpenView("SELECT `Condition` FROM `Component` WHERE `Component`='${kind}Link'")
+        $view.Execute()
+        if($view.Fetch().StringData(1) -cne ($flag+' = "1"')){throw "$kind component condition mismatch"}
+        $view.Close()
+        $view=$db.OpenView("SELECT `Directory_`,`Target`,`Arguments` FROM `Shortcut` WHERE `Component_`='${kind}Link'")
+        $view.Execute()
+        $row=$view.Fetch()
+        $arg=if($kind -eq 'Startup'){'--startup'}else{''}
+        if($row.StringData(1) -cne "${kind}Folder" -or $row.StringData(2) -cne '[INSTALLFOLDER]Click for Keeps.exe' -or $row.StringData(3) -cne $arg){throw "$kind target mismatch"}
+        $view.Close()
+        "$lang verified: $kind checked, conditional, correct target"
+    }
     $expected=if($lang -eq 'ko-kr'){'1042'}else{'1033'}
     if($props.ProductLanguage -ne $expected -or $props.ProductVersion -ne $ver -or $props.ProductName -cne 'Click for Keeps'){throw 'MSI language, version or product name mismatch'}
     $view=$db.OpenView('SELECT `UpgradeCode`,`VersionMax`,`Language` FROM `Upgrade` WHERE `ActionProperty` = ''WIX_UPGRADE_DETECTED''')

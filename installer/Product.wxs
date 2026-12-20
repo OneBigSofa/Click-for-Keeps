@@ -4,6 +4,7 @@
     <?define CP="949"?>
     <?define Font="Malgun Gothic"?>
     <?define DesktopLabel="바탕 화면에 바로가기 만들기"?>
+    <?define StartupLabel="Windows 로그인 시 자동 시작 (알림 영역에서 대기)"?>
     <?define Newer="같거나 더 높은 버전이 이미 설치되어 있습니다."?>
     <?define Install="설치"?>
     <?define Cancel="취소"?>
@@ -15,6 +16,7 @@
     <?define CP="1252"?>
     <?define Font="Segoe UI"?>
     <?define DesktopLabel="Create a desktop shortcut"?>
+    <?define StartupLabel="Start Click for Keeps in the tray when I sign in to Windows"?>
     <?define Newer="This version or a newer version is already installed."?>
     <?define Install="Install"?>
     <?define Cancel="Cancel"?>
@@ -34,14 +36,23 @@
     <Property Id="ARPPRODUCTICON" Value="Keeps.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="STARTUPSHORTCUT" Secure="yes" />
+    <Property Id="WantDesktop" Value="1" />
+    <Property Id="WantStartup" Value="1" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="$(var.LaunchLabel)" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <CustomAction Id="LaunchKeeps" FileKey="KeepsExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" Impersonate="yes" />
     <Property Id="ARPCOMMENTS" Value="Screen Capture &amp; Recording for Windows - Developed by Eun-gyeol" />
-    <!-- Leave the opt-in shortcut in place during a major upgrade. -->
+    <!-- Clean up shortcuts created later in Settings as well. -->
     <SetProperty Id="KeepsStartupDir" Value="[StartupFolder]" Before="RemoveFiles" Sequence="execute">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</SetProperty>
     <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="StartupFolder" />
+      <Directory Id="StartupFolder">
+        <Component Id="StartupLink" Guid="54787CE2-F60A-4D13-A0B6-F16DDAC09190" Win64="yes">
+          <Condition>STARTUPSHORTCUT = "1"</Condition>
+          <Shortcut Id="StartupApp" Name="Click for Keeps (Auto Start)" Target="[INSTALLFOLDER]Click for Keeps.exe" Arguments="--startup" WorkingDirectory="INSTALLFOLDER" />
+          <RegistryValue Root="HKCU" Key="Software\Team One Big Sofa\Click for Keeps\Installer" Name="StartupLink" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
       <Directory Id="LocalAppDataFolder">
         <Directory Id="TeamRoot" Name="Team One Big Sofa">
           <Directory Id="INSTALLFOLDER" Name="Click for Keeps">
@@ -75,6 +86,7 @@
       <ComponentRef Id="App" />
       <ComponentRef Id="Docs" />
       <ComponentRef Id="DesktopLink" />
+      <ComponentRef Id="StartupLink" />
     </Feature>
     <UIRef Id="KeepsUI" />
   </Product>

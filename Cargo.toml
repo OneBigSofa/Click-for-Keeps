@@ -1,6 +1,6 @@
 [package]
 name = "hancut"
-version = "1.4.13"
+version = "1.4.14"
 authors = ["Eun-gyeol"]
 license = "GPL-3.0-only"
 description = "Click for Keeps · Screen Capture & Recording for Windows"

@@ -18,7 +18,9 @@
       <DialogRef Id="UserExit" />
       <Dialog Id="KeepsWelcome" Width="370" Height="246" Title="[ProductName] - [ProductVersion]">
         <Control Id="Install" Type="PushButton" X="208" Y="213" Width="70" Height="20" Default="yes" Text="$(var.Install)">
-          <Publish Event="EndDialog" Value="Return">1</Publish>
+          <Publish Property="DESKTOPSHORTCUT" Value="1" Order="1">WantDesktop = "1"</Publish>
+          <Publish Property="STARTUPSHORTCUT" Value="1" Order="2">WantStartup = "1"</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="3">1</Publish>
         </Control>
         <Control Id="Cancel" Type="PushButton" X="285" Y="213" Width="65" Height="20" Cancel="yes" Text="$(var.Cancel)">
           <Publish Event="EndDialog" Value="Exit">1</Publish>
@@ -28,9 +30,10 @@
         <Control Id="Sub" Type="Text" X="63" Y="40" Width="285" Height="17" Text="Screen Capture &amp; Recording   /   Windows x64   /   [ProductVersion]" />
         <Control Id="Line" Type="Line" X="20" Y="64" Width="330" Height="1" />
         <Control Id="Lead" Type="Text" X="20" Y="78" Width="330" Height="20" Text="{\WixUI_Font_Title}$(var.Lead)" />
-        <Control Id="Body" Type="Text" X="20" Y="99" Width="330" Height="34" Text="$(var.Body)" />
-        <Control Id="Info" Type="Text" X="20" Y="140" Width="330" Height="38" Text="$(var.Info)" />
-        <Control Id="Desktop" Type="CheckBox" Property="DESKTOPSHORTCUT" CheckBoxValue="1" X="20" Y="177" Width="330" Height="18" Text="$(var.DesktopLabel)" />
+        <Control Id="Body" Type="Text" X="20" Y="98" Width="330" Height="27" Text="$(var.Body)" />
+        <Control Id="Info" Type="Text" X="20" Y="126" Width="330" Height="33" Text="$(var.Info)" />
+        <Control Id="Desktop" Type="CheckBox" Property="WantDesktop" CheckBoxValue="1" X="20" Y="161" Width="330" Height="18" Text="$(var.DesktopLabel)" />
+        <Control Id="Startup" Type="CheckBox" Property="WantStartup" CheckBoxValue="1" X="20" Y="180" Width="330" Height="18" Text="$(var.StartupLabel)" />
         <Control Id="Byline" Type="Text" X="20" Y="218" Width="184" Height="16" Text="Eun-gyeol   /   Team One Big Sofa" />
         <Control Id="Rule" Type="Line" X="0" Y="202" Width="370" Height="1" />
       </Dialog>
@@ -42,7 +45,8 @@
       <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
       <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
       <InstallUISequence>
-        <Show Dialog="KeepsWelcome" Before="ProgressDlg">NOT Installed AND NOT REMOVE</Show>
+        <!-- Decide shortcut components before Windows Installer costs them. -->
+        <Show Dialog="KeepsWelcome" Before="CostFinalize">NOT Installed AND NOT REMOVE</Show>
       </InstallUISequence>
     </UI>
     <UIRef Id="WixUI_Common" />

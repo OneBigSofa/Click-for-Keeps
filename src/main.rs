@@ -30,7 +30,7 @@ fn main() -> eframe::Result<()> {
     let (prefs,folders) = if shot.is_some() { Default::default() } else { resident::Prefs::load() };
     i18n::select(prefs.language);
     let mut viewport = ViewportBuilder::default().with_title(i18n::window_title())
-        .with_icon(art::app_icon()).with_decorations(false)
+        .with_icon(art::app_icon()).with_decorations(false).with_resizable(true)
         .with_inner_size([900.0, 592.0]).with_min_inner_size([740.0, 496.0]);
     let mut options = eframe::NativeOptions::default();
     if startup { viewport = viewport.with_active(false); }
