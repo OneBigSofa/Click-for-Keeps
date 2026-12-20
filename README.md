@@ -14,17 +14,17 @@
 
 <p align="center">
   Free and open source · No ads · English and Korean<br>
-  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13">Download v1.4.13 for Windows x64 →</a></strong><br>
-  Unsigned preview · Installer or portable ZIP · <a href="#code-signing-policy">Code signing policy</a>
+  <strong><a href="https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.14">Download v1.4.14 for Windows x64 →</a></strong><br>
+  Unsigned preview · Installer, setup bundle or portable ZIP · <a href="#code-signing-policy">Code signing policy</a>
 </p>
 
-**New in 1.4.13:** Scroll up or down to capture a long page in one image. In the editor, use the scrollbar or hold down the mouse wheel and drag.
+**New in 1.4.14:** Drag any edge or corner to resize the window. Setup now preselects a desktop shortcut and starting in the tray at Windows sign-in. You can uncheck either option.
 
 ![The 1.4.13 home screen with Select area, Window, Fixed size, Scroll capture and Full screen above the recording controls](docs/home.png)
 
 ## Get started
 
-On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13), choose **Installer** to install the app or **Portable** to run it from an extracted folder.
+On the [download page](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.14), choose **Installer** to install the app, **Setup bundle** for the same installer with the guide and license files, or **Portable** to run without installing.
 Neither the installer nor the app is digitally signed. Windows may show a SmartScreen warning or list the publisher as unknown.
 
 ### Take a screenshot
@@ -91,8 +91,8 @@ from any images or logs before posting.
 
 ## Code signing policy
 
-**The [v1.4.13 installer and portable app](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.13) are unsigned.**
-Both packages come from the [Windows build for v1.4.13](https://github.com/OneBigSofa/Click-for-Keeps/actions/runs/49714161116). The SHA-256
+**The [v1.4.14 installer and portable app](https://github.com/OneBigSofa/Click-for-Keeps/releases/tag/v1.4.14) are unsigned.**
+Both come from the [Windows build for v1.4.14](https://github.com/OneBigSofa/Click-for-Keeps/actions/runs/50696965410). The SHA-256
 checksums on the release page help you verify that your download matches
 the published file. They do not verify the publisher's identity.
 
